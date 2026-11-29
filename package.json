@@ -2,6 +2,8 @@
   "name": "the-standard-agent-visual-builder",
   "version": "0.1.0",
   "description": "A free, open source, visual builder for agents on The Standard Agent Framework.",
+  "author": "Hassan Habib",
+  "homepage": "https://github.com/hassanhabib/The-Standard-Agent-Visual-Builder",
   "license": "SEE LICENSE IN LICENSE.txt",
   "private": true,
   "type": "module",
@@ -11,7 +13,8 @@
     "build": "tsc --noEmit && vite build",
     "preview": "vite preview",
     "test": "vitest run",
-    "desktop": "vite build && electron ."
+    "desktop": "npm run build && electron .",
+    "desktop:package": "npm run build && electron-builder --publish never"
   },
   "dependencies": {
     "ajv": "8.17.1",
@@ -25,9 +28,40 @@
     "@types/react-dom": "19.1.6",
     "@vitejs/plugin-react": "4.5.2",
     "electron": "37.2.0",
+    "electron-builder": "26.0.12",
     "jsdom": "26.1.0",
     "typescript": "5.8.3",
     "vite": "6.3.5",
     "vitest": "3.2.4"
+  },
+  "build": {
+    "appId": "com.thestandard.agent.visualbuilder",
+    "productName": "Standard Agent Visual Builder",
+    "directories": {
+      "output": "release"
+    },
+    "files": [
+      "dist/**",
+      "electron/**",
+      "LICENSE.txt",
+      "package.json"
+    ],
+    "mac": {
+      "target": [
+        "dmg"
+      ],
+      "category": "public.app-category.developer-tools"
+    },
+    "win": {
+      "target": [
+        "nsis"
+      ]
+    },
+    "linux": {
+      "target": [
+        "AppImage"
+      ],
+      "category": "Development"
+    }
   }
 }
