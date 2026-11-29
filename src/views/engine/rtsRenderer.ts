@@ -2,7 +2,7 @@
 // Copyright (c) Hassan Habib All rights reserved.
 // Licensed under the The Standard Software License (TSSL)
 // ---------------------------------------------------------------
-import { Application, BitmapText, Container, Graphics, Particle, ParticleContainer, Sprite, Text, TilingSprite, type Texture } from "pixi.js";
+import { Application, BitmapText, Container, type FederatedPointerEvent, Graphics, Particle, ParticleContainer, Sprite, Text, TilingSprite, type Texture } from "pixi.js";
 import type { Nature } from "../../models/capabilities/nature";
 import type { PlacedSource } from "../../models/frontiers/source";
 import { frontierBand, ringRadii, sectorArcs, type Sector } from "../../models/layouts/polarLayout";
@@ -17,11 +17,14 @@ export interface RendererCallbacks {
     onBuildingTap: (key: string) => void;
     onOpenAgent: (index: number) => void;
     onTraffic: (stats: TrafficStats) => void;
+    onSourceTap: (id: string) => void;
+    onMove: (place: string, point: { x: number; y: number }) => void;
 }
 
 export interface RendererView {
     selectedKey: string | null;
     placingKey: string | null;
+    selectedSource: string | null;
     simulate: boolean;
 }
 
@@ -149,7 +152,12 @@ export class RtsRenderer {
     private flakes: { particle: Particle; speed: number; drift: number }[] = [];
     private readonly simulator = new TrafficSimulator();
     private lastMap: StudioMap | null = null;
-    private lastView: RendererView = { selectedKey: null, placingKey: null, simulate: true };
+    private lastView: RendererView = { selectedKey: null, placingKey: null, selectedSource: null, simulate: true };
+    private previousSources = new Map<string, { x: number; y: number; ownerKey: string }>();
+    private placeGlows = new Map<string, Sprite>();
+    private placeLabels = new Map<string, Container>();
+    private glides: { root: Container; extras: Container[]; from: Point; to: Point; life: number }[] = [];
+    private moving: { place: string; root: Container; movable: boolean; tap: () => void; start: Point; offset: Point; moved: boolean; size: number } | null = null;
     private fogTarget = 0;
     private elapsed = 0;
     private extent = ringRadii[3] + 200;
@@ -186,9 +194,11 @@ export class RtsRenderer {
         this.terrain = new TilingSprite({ texture: this.textures.ground, width: 8000, height: 8000 });
         this.terrain.anchor.set(0.5);
         this.terrain.tileScale.set(2.2, 2.2 * squash);
+        this.terrain.eventMode = "none";
 
         this.packets = new ParticleContainer({ dynamicProperties: { position: true, vertex: true, color: true }, texture: this.textures.glow });
         this.packets.blendMode = "add";
+        this.packets.eventMode = "none";
 
         for (let index = 0; index < poolSize; index++) {
             const particle = new Particle({ texture: this.textures.glow, anchorX: 0.5, anchorY: 0.5, alpha: 0, scaleX: 0, scaleY: 0 });
@@ -199,7 +209,12 @@ export class RtsRenderer {
 
         this.groundGlows.blendMode = "add";
         this.ghost.addChild(this.ghostPlate);
-        this.ghost.eventMode = "none";
+
+        // Only the entities take the pointer. Every other layer is scenery; left hit-testable,
+        // the fog over the frontier or a district's name would swallow a click meant for a depot.
+        for (const layer of [this.frontierGround, this.districts, this.roads, this.groundGlows, this.highlights, this.fog, this.effects, this.ghost, this.labels, this.sourceLabels]) {
+            layer.eventMode = "none";
+        }
         this.entities.sortableChildren = true;
 
         this.world.addChild(
@@ -433,6 +448,8 @@ export class RtsRenderer {
         this.groundGlows.removeChildren().forEach(child => child.destroy());
         this.sourceLabels.removeChildren().forEach(child => child.destroy());
         this.views.clear();
+        this.placeGlows.clear();
+        this.placeLabels.clear();
 
         const present = new Set([map.hq, ...map.buildings].filter(each => each.present).map(each => each.capability.key));
         const first = !this.drawnOnce;
@@ -479,27 +496,51 @@ export class RtsRenderer {
                     this.burst(at, 0xb8c7ff, 30, 200);
                     this.dust(at, size, 30);
                     this.constructions.delete(key);
-                    const art = this.atlas.get(key);
-                    const texture = art?.active ?? art?.dormant;
-
-                    if (texture) {
-                        const sprite = new Sprite(texture);
-                        sprite.anchor.set(0.5, spriteFrame.plateCentreY / spriteFrame.size);
-                        sprite.scale.set(size / spriteFrame.plateWidth);
-                        sprite.position.set(at.x, at.y);
-                        sprite.tint = 0x8a93a3;
-                        this.effects.addChild(sprite);
-                        this.sinking.push({ sprite, life: sinkDuration, baseY: at.y });
-                    }
+                    this.sink(key, at, size);
                 }
             }
         }
 
         this.previouslyPresent = present;
 
+        const arrivingSources = map.sources.filter(source => !this.previousSources.has(source.id));
+
         for (const source of map.sources) {
-            this.addSource(source);
+            const result = this.addSource(source, view);
+            const before = this.previousSources.get(source.id);
+            const order = arrivingSources.indexOf(source);
+
+            if (result && !first && order >= 0) {
+                this.constructions.set(result.key, now + Math.min(order, 30) * 90);
+
+                if (order === 0) {
+                    this.dust(source, result.size, 14);
+                }
+            }
+
+            const started = result ? this.constructions.get(result.key) : undefined;
+
+            if (result && started !== undefined && now - started < buildDuration) {
+                result.bornAt = started;
+                this.raise(result);
+            }
+
+            // A depot the layout shifted glides to its new place rather than jumping there.
+            if (before && Math.hypot(before.x - source.x, before.y - source.y) > 2 && !this.moving) {
+                const extras = [result?.glow, (this.sourceLabels.children.at(-1) as Container | undefined)].filter(Boolean) as Container[];
+                this.glides.push({ root: result?.root ?? this.entities.children.at(-1) as Container, extras, from: before, to: { x: source.x, y: source.y }, life: 420 });
+            }
         }
+
+        const gone = [...this.previousSources].filter(([id]) => !map.sources.some(source => source.id === id));
+
+        for (const [, place] of gone) {
+            this.burst(place, 0xb8c7ff, 18, 160);
+            this.dust(place, 90, 16);
+            this.sink(place.ownerKey, place, 92);
+        }
+
+        this.previousSources = new Map(map.sources.map(source => [source.id, { x: source.x, y: source.y, ownerKey: source.ownerKey }]));
     }
 
     private addBuilding(building: Building, view: RendererView, isHq: boolean): BuildingView {
@@ -585,119 +626,250 @@ export class RtsRenderer {
         }
 
         root.eventMode = "static";
-        root.cursor = "pointer";
+        root.cursor = present && !isHq ? "grab" : "pointer";
         root.hitArea = { contains: (x: number, y: number) => Math.abs(x) / (size / 2) + Math.abs(y + size * 0.25) / (size * 0.55) <= 1 };
-        root.on("pointertap", event => {
-            event.stopPropagation();
-            this.callbacks.onBuildingTap(key);
-        });
+        root.on("pointerdown", event => this.grab(event, `building:${key}`, root, present && !isHq, size, () => this.callbacks.onBuildingTap(key)));
         root.on("pointerover", () => { if (!present) { body.alpha = 0.6; } });
         root.on("pointerout", () => { if (!present) { body.alpha = this.lastView.placingKey === key ? 0.75 : 0.32; } });
 
         this.entities.addChild(root);
         const result: BuildingView = { key, nature: capability.nature, root, body, emissive, glow, present, bornAt: -10000, flash: 0, size, color, build: null };
+
+        if (glow) {
+            this.placeGlows.set(`building:${key}`, glow);
+        }
         this.views.set(key, result);
 
         return result;
     }
 
-    private addSource(source: PlacedSource): void {
+    private addSource(source: PlacedSource, view: RendererView): BuildingView | null {
         const root = new Container();
         root.position.set(source.x, source.y);
         root.zIndex = source.y;
         const color = source.nature === "Identity" ? 0xfff3e0 : natureColors[source.nature].glow;
+        const body = new Container();
+        root.addChild(body);
         const g = new Graphics();
+        const place = `source:${source.id}`;
+        const art = this.atlas.get(source.ownerKey);
+        const depotArt = source.kind !== "agent" && source.kind !== "model" ? (art?.active ?? art?.dormant) : undefined;
+        let size = source.kind === "agent" ? 150 : 84;
 
-        switch (source.kind) {
-            case "agent": {
-                const brain = this.atlas.get("brain");
+        if (view.selectedSource === source.id) {
+            const ring = new Graphics();
+            diamond(ring, 0, 0, (depotArt ? 104 : size) * 1.15).stroke({ width: 2.5, color: 0xffffff, alpha: 0.9 });
+            diamond(ring, 0, 0, (depotArt ? 104 : size) * 1.27).stroke({ width: 1, color, alpha: 0.7 });
+            root.addChild(ring);
+        }
 
-                diamond(g, 0, 0, 150).fill({ color: 0x0d141c, alpha: 0.9 }).stroke({ width: 2, color: 0x40c4ff, alpha: 0.6 });
-                root.addChild(g);
+        if (depotArt) {
+            // Every depot is a real building of its kind: a second Skills Depot looks like the first.
+            size = source.kind === "skills" || source.kind === "mcp" ? 104 : 90;
+            const sprite = new Sprite(depotArt);
+            sprite.anchor.set(0.5, spriteFrame.plateCentreY / spriteFrame.size);
+            sprite.scale.set(size / spriteFrame.plateWidth);
+            body.addChild(sprite);
 
-                if (brain?.active) {
-                    const sprite = new Sprite(brain.active);
-                    sprite.anchor.set(0.5, spriteFrame.plateCentreY / spriteFrame.size);
-                    sprite.scale.set(118 / spriteFrame.plateWidth);
-                    root.addChild(sprite);
+            if (source.remote !== undefined) {
+                // A beacon marks a depot reached over the network; a local one stands plain.
+                const badge = new Graphics();
+                const tone = source.remote ? 0x40c4ff : 0xb0bec5;
+                badge.circle(0, 0, 10).fill({ color: 0x05080d }).stroke({ width: 2, color: tone });
+
+                if (source.remote) {
+                    badge.arc(0, 4, 4, Math.PI * 1.2, Math.PI * 1.8).stroke({ width: 1.6, color: tone });
+                    badge.arc(0, 4, 8, Math.PI * 1.25, Math.PI * 1.75).stroke({ width: 1.6, color: tone });
+                    badge.circle(0, 4, 1.8).fill({ color: tone });
                 } else {
-                    const hq = drawHeadquarters(true).art;
-                    hq.scale.set(0.8);
-                    root.addChild(hq);
+                    badge.rect(-5, -3, 10, 7).fill({ color: tone });
+                    badge.rect(-5, -5, 4, 2).fill({ color: tone });
                 }
 
-                if (source.agentIndex !== undefined) {
-                    root.eventMode = "static";
-                    root.cursor = "pointer";
-                    let last = 0;
-                    root.on("pointertap", event => {
-                        event.stopPropagation();
-                        const now = performance.now();
-
-                        if (now - last < 350) {
-                            this.callbacks.onOpenAgent(source.agentIndex!);
-                        }
-
-                        last = now;
-                    });
-                }
-
-                break;
+                badge.position.set(size * 0.34, -size * 0.62);
+                root.addChild(badge);
             }
-            case "model":
-                diamond(g, 0, 0, 70).fill({ color: 0x141a22 }).stroke({ width: 1.5, color, alpha: 0.6 });
-                g.poly([-12, 0, -8, -120, 8, -120, 12, 0, 0, 6]).fill({ color: 0x2b3038 });
-                g.poly([0, 6, 12, 0, 8, -120, 0, -116]).fill({ color: 0x3a414c });
-                g.rect(-3, -112, 6, 96).fill({ color, alpha: 0.85 });
-                g.circle(0, -128, 9).fill({ color });
-                root.addChild(g);
-                break;
-            case "mcp":
-                diamond(g, 0, 0, 64).fill({ color: 0x111820 }).stroke({ width: 1.5, color, alpha: 0.6 });
-                g.poly([-14, 0, -4, -62, 4, -62, 14, 0]).stroke({ width: 3, color: 0x3a414c });
-                g.moveTo(-10, -20).lineTo(10, -40).moveTo(10, -20).lineTo(-10, -40).stroke({ width: 2, color: 0x2b3038 });
-                g.ellipse(0, -66, 18, 8).fill({ color: 0x3a414c }).stroke({ width: 2, color, alpha: 0.9 });
-                g.circle(0, -66, 4).fill({ color });
-                root.addChild(g);
-                break;
-            case "sink":
-                diamond(g, 0, 0, 54).fill({ color: 0x111820 }).stroke({ width: 1.5, color, alpha: 0.5 });
-                g.rect(-5, -46, 10, 46).fill({ color: 0x2b3038 });
-                g.circle(0, -50, 7).fill({ color });
-                root.addChild(g);
-                break;
-            default: {
-                // Data deposits: folders and files to recall from, as crystal fields.
-                diamond(g, 0, 0, 84).fill({ color: 0x14100a, alpha: 0.9 }).stroke({ width: 1.5, color, alpha: 0.45 });
-                const shards: [number, number, number][] = [[-16, 4, 34], [6, -4, 46], [22, 6, 26], [-4, 12, 22]];
+        } else {
+            switch (source.kind) {
+                case "agent": {
+                    const brain = this.atlas.get("brain");
+                    diamond(g, 0, 0, 150).fill({ color: 0x0d141c, alpha: 0.9 }).stroke({ width: 2, color: 0x40c4ff, alpha: 0.6 });
+                    body.addChild(g);
 
-                for (const [x, y, h] of shards) {
-                    g.poly([x - 7, y, x, y - h, x + 7, y, x, y + 4]).fill({ color: 0x5c3608 });
-                    g.poly([x, y - h, x + 7, y, x, y + 4]).fill({ color });
+                    if (brain?.active) {
+                        const sprite = new Sprite(brain.active);
+                        sprite.anchor.set(0.5, spriteFrame.plateCentreY / spriteFrame.size);
+                        sprite.scale.set(118 / spriteFrame.plateWidth);
+                        body.addChild(sprite);
+                    } else {
+                        const hq = drawHeadquarters(true).art;
+                        hq.scale.set(0.8);
+                        body.addChild(hq);
+                    }
+
+                    break;
                 }
+                case "model":
+                    diamond(g, 0, 0, 70).fill({ color: 0x141a22 }).stroke({ width: 1.5, color, alpha: 0.6 });
+                    g.poly([-12, 0, -8, -120, 8, -120, 12, 0, 0, 6]).fill({ color: 0x2b3038 });
+                    g.poly([0, 6, 12, 0, 8, -120, 0, -116]).fill({ color: 0x3a414c });
+                    g.rect(-3, -112, 6, 96).fill({ color, alpha: 0.85 });
+                    g.circle(0, -128, 9).fill({ color });
+                    body.addChild(g);
+                    break;
+                case "mcp":
+                    diamond(g, 0, 0, 64).fill({ color: 0x111820 }).stroke({ width: 1.5, color, alpha: 0.6 });
+                    g.poly([-14, 0, -4, -62, 4, -62, 14, 0]).stroke({ width: 3, color: 0x3a414c });
+                    g.ellipse(0, -66, 18, 8).fill({ color: 0x3a414c }).stroke({ width: 2, color, alpha: 0.9 });
+                    g.circle(0, -66, 4).fill({ color });
+                    body.addChild(g);
+                    break;
+                case "sink":
+                    diamond(g, 0, 0, 54).fill({ color: 0x111820 }).stroke({ width: 1.5, color, alpha: 0.5 });
+                    g.rect(-5, -46, 10, 46).fill({ color: 0x2b3038 });
+                    g.circle(0, -50, 7).fill({ color });
+                    body.addChild(g);
+                    break;
+                default: {
+                    diamond(g, 0, 0, 84).fill({ color: 0x14100a, alpha: 0.9 }).stroke({ width: 1.5, color, alpha: 0.45 });
+                    const shards: [number, number, number][] = [[-16, 4, 34], [6, -4, 46], [22, 6, 26], [-4, 12, 22]];
 
-                root.addChild(g);
+                    for (const [x, y, h] of shards) {
+                        g.poly([x - 7, y, x, y - h, x + 7, y, x, y + 4]).fill({ color: 0x5c3608 });
+                        g.poly([x, y - h, x + 7, y, x, y + 4]).fill({ color });
+                    }
+
+                    body.addChild(g);
+                }
             }
         }
 
+        let glow: Sprite | null = null;
+
         if (this.textures) {
-            const glow = new Sprite(this.textures.glow);
+            glow = new Sprite(this.textures.glow);
             glow.anchor.set(0.5);
             glow.tint = color;
             glow.position.set(source.x, source.y - 10);
-            glow.width = source.kind === "agent" ? 230 : 130;
-            glow.height = source.kind === "agent" ? 130 : 80;
+            glow.width = source.kind === "agent" ? 230 : depotArt ? 190 : 130;
+            glow.height = source.kind === "agent" ? 130 : depotArt ? 105 : 80;
             glow.alpha = 0.28;
             this.groundGlows.addChild(glow);
+            this.placeGlows.set(place, glow);
         }
+
+        root.eventMode = "static";
+        root.cursor = "grab";
+        root.hitArea = { contains: (x: number, y: number) => Math.abs(x) / (size / 2) + Math.abs(y + size * 0.3) / (size * 0.6) <= 1 };
+        let last = 0;
+        root.on("pointerdown", event => this.grab(event, place, root, true, size, () => {
+            const now = performance.now();
+
+            if (source.kind === "agent" && source.agentIndex !== undefined && now - last < 350) {
+                this.callbacks.onOpenAgent(source.agentIndex);
+            } else {
+                this.callbacks.onSourceTap(source.id);
+            }
+
+            last = now;
+        }));
 
         this.entities.addChild(root);
 
         const label = new BitmapText({ text: source.label, style: { fontFamily: "system-ui, sans-serif", fontSize: 12, fill: 0xdfe6ee } });
         label.anchor.set(0.5, 0);
-        label.position.set(source.x, source.y + (source.kind === "agent" ? 40 : 24));
+        label.position.set(source.x, source.y + (source.kind === "agent" ? 40 : depotArt ? 30 : 24));
         label.alpha = 0.85;
         this.sourceLabels.addChild(label);
+        this.placeLabels.set(place, label);
+
+        const result: BuildingView = { key: place, nature: source.nature, root, body, emissive: null, glow, present: true, bornAt: -10000, flash: 0, size, color, build: null };
+        this.views.set(place, result);
+
+        return result;
+    }
+
+    private sink(key: string, at: Point, size: number): void {
+        const art = this.atlas.get(key);
+        const texture = art?.active ?? art?.dormant;
+
+        if (texture) {
+            const sprite = new Sprite(texture);
+            sprite.anchor.set(0.5, spriteFrame.plateCentreY / spriteFrame.size);
+            sprite.scale.set(size / spriteFrame.plateWidth);
+            sprite.position.set(at.x, at.y);
+            sprite.tint = 0x8a93a3;
+            this.effects.addChild(sprite);
+            this.sinking.push({ sprite, life: sinkDuration, baseY: at.y });
+        }
+    }
+
+    // ---- picking things up on the map -------------------------------------------------
+
+    private grab(event: FederatedPointerEvent, place: string, root: Container, movable: boolean, size: number, tap: () => void): void {
+        event.stopPropagation();
+
+        if (event.button !== 0) {
+            return;
+        }
+
+        const world = this.toWorldFromScreen(event.global.x, event.global.y);
+        this.moving = { place, root, movable, tap, start: { x: event.global.x, y: event.global.y }, offset: { x: root.x - world.x, y: root.y - world.y }, moved: false, size };
+    }
+
+    private carry(x: number, y: number): boolean {
+        const moving = this.moving;
+
+        if (!moving) {
+            return false;
+        }
+
+        if (!moving.moved && moving.movable && Math.hypot(x - moving.start.x, y - moving.start.y) > 7) {
+            moving.moved = true;
+            moving.root.cursor = "grabbing";
+            const glow = this.placeGlows.get(moving.place);
+
+            if (glow) {
+                glow.visible = false;
+            }
+        }
+
+        if (moving.moved) {
+            const world = this.toWorldFromScreen(x, y);
+            const label = this.placeLabels.get(moving.place);
+            const before = { x: moving.root.x, y: moving.root.y };
+            moving.root.position.set(world.x + moving.offset.x, world.y + moving.offset.y - 14);
+
+            if (label) {
+                label.x += moving.root.x - before.x;
+                label.y += moving.root.y - before.y;
+            }
+            moving.root.zIndex = 100000;
+        }
+
+        return true;
+    }
+
+    private putDown(): boolean {
+        const moving = this.moving;
+
+        if (!moving) {
+            return false;
+        }
+
+        this.moving = null;
+
+        if (moving.moved) {
+            const at = { x: moving.root.x, y: moving.root.y + 14 };
+            moving.root.position.set(at.x, at.y);
+            this.dust(at, moving.size, 12);
+            this.shake = Math.max(this.shake, 2.5);
+            this.callbacks.onMove(moving.place, at);
+        } else {
+            moving.tap();
+        }
+
+        return true;
     }
 
     private label(text: string, x: number, y: number, size: number, fill: number, alpha = 1): Text {
@@ -761,7 +933,7 @@ export class RtsRenderer {
     }
 
     private arrive(event: TrafficEvent, at: Point, color: number): void {
-        const target = event.to.startsWith("building:") ? event.to.slice(9) : event.to === "hq" ? "brain" : null;
+        const target = event.to.startsWith("building:") ? event.to.slice(9) : event.to === "hq" ? "brain" : event.to.startsWith("source:") ? event.to : null;
         const view = target ? this.views.get(target) : undefined;
 
         if (view) {
@@ -911,6 +1083,13 @@ export class RtsRenderer {
         }
 
         this.sinkRuins(dt);
+        this.glide(dt);
+
+        if (this.moving?.moved) {
+            const { root, size } = this.moving;
+            diamond(this.highlights, root.x, root.y + 14, size * (1.05 + pulse * 0.08)).fill({ color: 0xffffff, alpha: 0.08 }).stroke({ width: 2, color: 0xffffff, alpha: 0.7 });
+            this.highlights.ellipse(root.x, root.y + 18, size * 0.3, size * 0.3 * squash * 0.6).fill({ color: 0x000000, alpha: 0.35 });
+        }
         this.drawGhost(dt, pulse);
         this.moveCamera(dt);
         this.shakeCamera(dt);
@@ -1064,6 +1243,31 @@ export class RtsRenderer {
             particle.tint = Math.random() < 0.5 ? 0xffffff : color;
             const max = 260 + Math.random() * 200;
             this.sparks.push({ particle, vx: (Math.random() - 0.5) * 160, vy: -60 - Math.random() * 80, life: max, max, size: 0.08 + Math.random() * 0.06 });
+        }
+    }
+
+    private glide(dt: number): void {
+        for (let index = this.glides.length - 1; index >= 0; index--) {
+            const glide = this.glides[index];
+            glide.life -= dt;
+            const t = 1 - Math.max(0, glide.life) / 420;
+            const eased = 1 - Math.pow(1 - t, 3);
+            const x = glide.from.x + (glide.to.x - glide.from.x) * eased;
+            const y = glide.from.y + (glide.to.y - glide.from.y) * eased;
+
+            if (glide.root.destroyed) {
+                this.glides.splice(index, 1);
+                continue;
+            }
+
+            const dx = x - glide.root.x;
+            const dy = y - glide.root.y;
+            glide.root.position.set(x, y);
+            glide.extras.forEach(extra => { if (!extra.destroyed) { extra.x += dx; extra.y += dy; } });
+
+            if (glide.life <= 0) {
+                this.glides.splice(index, 1);
+            }
         }
     }
 
@@ -1410,9 +1614,13 @@ export class RtsRenderer {
         let dragging: Point | null = null;
 
         stage.on("pointerdown", event => { dragging = { x: event.global.x - this.world.x, y: event.global.y - this.world.y }; });
-        stage.on("pointerup", () => { dragging = null; });
-        stage.on("pointerupoutside", () => { dragging = null; });
+        stage.on("pointerup", () => { dragging = null; this.putDown(); });
+        stage.on("pointerupoutside", () => { dragging = null; this.putDown(); });
         stage.on("pointermove", event => {
+            if (this.carry(event.global.x, event.global.y)) {
+                return;
+            }
+
             if (dragging) {
                 this.world.position.set(event.global.x - dragging.x, event.global.y - dragging.y);
             }

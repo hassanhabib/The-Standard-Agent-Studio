@@ -34,6 +34,13 @@ export function TriadDrawer({ building, onChange, onOpenAgent, onClose }: TriadD
         <aside className={`drawer nature-${capability.nature.toLowerCase()}`} aria-label={`${capability.building} configuration`}>
             <header>
                 <button type="button" className="close" aria-label="Close" onClick={onClose}>×</button>
+                {building.present && capability.key !== "brain" && (
+                    <button type="button" className="demolish" title="Demolish (Delete)" onClick={() => {
+                        onChange(capability.key, undefined);
+                        building.companions.forEach(companion => onChange(companion.capability.key, undefined));
+                        onClose();
+                    }}>Demolish</button>
+                )}
                 <span className="drawer-kicker">{capability.nature === "Identity" ? "Centre" : capability.nature} · {ringNames[capability.ring]} ring</span>
                 <h2>{capability.building}</h2>
                 <p>{capability.description}</p>

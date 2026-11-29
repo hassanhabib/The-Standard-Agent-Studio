@@ -23,7 +23,39 @@ interface StudioState {
     closeTo: (depth: number) => void;
     select: (key: string | null) => void;
     startPlacing: (key: string | null) => void;
+    selectedSource: string | null;
+    selectSource: (id: string | null) => void;
+    appendEntry: (key: string, entry: JsonValue) => void;
+    removeEntry: (key: string, index: number) => void;
+    layout: Record<string, { x: number; y: number }>;
+    moveTo: (place: string, point: { x: number; y: number }) => void;
+    resetLayout: () => void;
 }
+
+// Where the player has moved things: a view of the map, never part of the agent. It is kept
+// per agent of the fleet, so each base keeps its own arrangement.
+const layoutKey = "studio.layout";
+
+function readLayout(): Record<string, { x: number; y: number }> {
+    try {
+        return JSON.parse(localStorage.getItem(layoutKey) ?? "{}");
+    } catch {
+        return {};
+    }
+}
+
+function writeLayout(layout: Record<string, { x: number; y: number }>): void {
+    try {
+        localStorage.setItem(layoutKey, JSON.stringify(layout));
+    } catch {
+        // A blocked storage only forgets the arrangement on reload.
+    }
+}
+
+export const placeKey = (path: number[], place: string) => `${path.join("/")}|${place}`;
+
+const listOf = (value: JsonValue | undefined): JsonValue[] =>
+    value === undefined || value === null || value === false ? [] : Array.isArray(value) ? value : [value];
 
 export function documentAt(root: AgentDocument, path: number[]): AgentDocument {
     return path.reduce<AgentDocument>((document, index) => (document.agents as AgentDocument[])[index], root);
@@ -60,6 +92,36 @@ export const useStudioStore = create<StudioState>(set => ({
     replaceCurrent: document => set(state => ({ root: replaceAt(state.root, state.path, document) })),
     openAgent: index => set(state => ({ path: [...state.path, index], selectedKey: null, placingKey: null })),
     closeTo: depth => set(state => ({ path: state.path.slice(0, depth), selectedKey: null, placingKey: null })),
-    select: selectedKey => set({ selectedKey, placingKey: null }),
-    startPlacing: placingKey => set({ placingKey, selectedKey: null })
+    select: selectedKey => set({ selectedKey, placingKey: null, selectedSource: null }),
+    startPlacing: placingKey => set({ placingKey, selectedKey: null, selectedSource: null }),
+    selectedSource: null,
+    selectSource: selectedSource => set({ selectedSource, selectedKey: null, placingKey: null }),
+    appendEntry: (key, entry) => set(state => {
+        const document = documentAt(state.root, state.path);
+        const entries = [...listOf(document[key]), entry];
+
+        return { root: replaceAt(state.root, state.path, { ...document, [key]: entries.length === 1 ? entries[0] : entries }) };
+    }),
+    removeEntry: (key, index) => set(state => {
+        const document = documentAt(state.root, state.path);
+        const entries = listOf(document[key]).filter((_, at) => at !== index);
+        const { [key]: _previous, ...rest } = document;
+        const next = entries.length === 0 ? rest : { ...rest, [key]: entries.length === 1 ? entries[0] : entries };
+
+        return { root: replaceAt(state.root, state.path, next), selectedSource: null };
+    }),
+    layout: readLayout(),
+    moveTo: (place, point) => set(state => {
+        const layout = { ...state.layout, [placeKey(state.path, place)]: point };
+        writeLayout(layout);
+
+        return { layout };
+    }),
+    resetLayout: () => set(state => {
+        const prefix = `${state.path.join("/")}|`;
+        const layout = Object.fromEntries(Object.entries(state.layout).filter(([key]) => !key.startsWith(prefix)));
+        writeLayout(layout);
+
+        return { layout };
+    })
 }));

@@ -31,6 +31,9 @@ const tiers: { ring: 1 | 2 | 3; label: string }[] = [
 ];
 
 const painted = new Set<string>(paintedKeys);
+
+// Buildings that come in numbers: once one stands, dragging the portrait again adds another.
+const repeatable = new Set(["skills", "mcp"]);
 const art = (key: string, state: "active" | "dormant") =>
     painted.has(key) ? `${import.meta.env.BASE_URL}art/buildings/${key}-${state}.webp` : null;
 
@@ -109,16 +112,19 @@ export function BuildSidebar({ map, placingKey, onChoose, onSelect, onDragging }
         const built = building.present;
         const portrait = art(key, built ? "active" : "dormant");
         const objective = !built && objectives.has(key);
+        const many = repeatable.has(key);
+        const depots = many ? map.sources.filter(source => source.ownerKey === key).length : 0;
         const issues = building.issues.length + building.companions.reduce((count, companion) => count + companion.issues.length, 0);
 
         return (
             <button
                 key={key}
                 type="button"
-                draggable={!built}
+                draggable={!built || many}
                 className={"unit" + (built ? " online" : "") + (placingKey === key ? " placing" : "") + (objective ? " objective" : "") + (building.capability.inferred ? " frontier" : "")}
                 style={{ "--tone": natureVar[nature] } as CSSProperties}
-                aria-label={`${building.capability.building}${built ? ", online" : ", drag onto the map to build"}`}
+                title={built && many ? "Drag again to add another depot" : undefined}
+                aria-label={`${building.capability.building}${built ? (many ? `, ${depots} online, drag to add another` : ", online") : ", drag onto the map to build"}`}
                 onMouseEnter={() => setHovered(key)}
                 onMouseLeave={() => setHovered(current => (current === key ? null : current))}
                 onFocus={() => setHovered(key)}
@@ -131,7 +137,8 @@ export function BuildSidebar({ map, placingKey, onChoose, onSelect, onDragging }
                         : <span className="unit-blueprint" aria-hidden="true">{building.capability.building.split(" ").map(word => word[0]).join("").slice(0, 3)}</span>}
                 </span>
                 <span className="unit-name">{building.capability.building}</span>
-                {built && <span className="unit-badge online" aria-hidden="true">●</span>}
+                {built && !many && <span className="unit-badge online" aria-hidden="true">●</span>}
+                {built && many && <span className="unit-badge count" aria-hidden="true">×{depots}<i>+</i></span>}
                 {objective && <span className="unit-badge objective" aria-hidden="true">★</span>}
                 {issues > 0 && <span className="unit-badge issue" aria-hidden="true">!</span>}
             </button>

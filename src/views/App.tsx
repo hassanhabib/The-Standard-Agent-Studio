@@ -4,10 +4,10 @@
 // ---------------------------------------------------------------
 import { useEffect, useMemo, useRef, useState } from "react";
 import { createStudioClient } from "../clients/builderClient";
-import type { AgentDocument } from "../models/documents/agentDocument";
+import type { AgentDocument, JsonValue } from "../models/documents/agentDocument";
 import type { ExportFormat } from "../services/orchestrations/exchanges/documentExchangeOrchestrationService";
 import { defaultFor, shapesOf } from "./components/valueShapes";
-import { documentAt, useStudioStore } from "./state/useStudioStore";
+import { documentAt, placeKey, useStudioStore } from "./state/useStudioStore";
 import { BuildSidebar } from "./ui/BuildSidebar";
 import { MapView } from "./ui/MapView";
 import { configureAgentDocumentSchema } from "./ui/monacoSetup";
@@ -17,11 +17,16 @@ import { TriadDrawer } from "./ui/TriadDrawer";
 import type { TrafficStats } from "./engine/traffic";
 import { describeMissions } from "./game/missions";
 import { isMuted, play, setMuted } from "./game/sound";
+import { MissionTracker } from "./ui/MissionTracker";
+import { agentTemplates } from "../models/templates/agentTemplates";
+import { DepotDialog } from "./ui/DepotDialog";
+import { SourceCard } from "./ui/SourceCard";
 
 // How long a building takes to rise on the map; the cheers wait for it to finish.
 const buildMs = 1800;
-import { MissionTracker } from "./ui/MissionTracker";
-import { agentTemplates } from "../models/templates/agentTemplates";
+
+// Capabilities that come in numbers: each drop adds another depot rather than a second copy.
+const repeatable = new Set(["skills", "mcp"]);
 
 const client = createStudioClient();
 configureAgentDocumentSchema(client.schema);
@@ -29,7 +34,9 @@ configureAgentDocumentSchema(client.schema);
 const fileNames: Record<ExportFormat, string> = { json: "agent.json", yaml: "agent.yaml", csharp: "Agent.cs", python: "agent.py" };
 
 export function App() {
-    const { root, path, selectedKey, placingKey, draggingKey, simulate, setRoot, setCapability, replaceCurrent, openAgent, closeTo, select, startPlacing, setDragging, setSimulate } = useStudioStore();
+    const { root, path, selectedKey, placingKey, draggingKey, simulate, setRoot, setCapability, replaceCurrent, openAgent, closeTo, select, startPlacing, setDragging, setSimulate,
+        selectedSource, selectSource, appendEntry, removeEntry, layout, moveTo, resetLayout } = useStudioStore();
+    const [depotDraft, setDepotDraft] = useState<"skills" | "mcp" | null>(null);
     const [notice, setNotice] = useState<string | null>(null);
     const [traffic, setTraffic] = useState<TrafficStats | null>(null);
 
@@ -119,10 +126,75 @@ export function App() {
         return () => window.clearTimeout(timer);
     }, [banner]);
 
+    const prefix = placeKey(path, "");
+    const here = useMemo(() => Object.fromEntries(Object.entries(layout)
+        .filter(([key]) => key.startsWith(prefix))
+        .map(([key, point]) => [key.slice(prefix.length), point])), [layout, prefix]);
+    const source = map.sources.find(each => each.id === selectedSource) ?? null;
+    const ownerOf = (key: string) => all.find(each => each.capability.key === key);
+
+    const demolishBuilding = (key: string) => {
+        const building = ownerOf(key);
+
+        if (building && building.present && key !== "brain") {
+            setCapability(key, undefined);
+            building.companions.forEach(companion => setCapability(companion.capability.key, undefined));
+            select(null);
+        }
+    };
+
+    // Taking down one depot removes its one entry; an outpost that is the whole value (a
+    // memory file, an audit sink) takes its building with it. Models belong to their building.
+    const demolishSource = source && source.kind !== "model"
+        ? () => {
+            if (source.entryIndex !== undefined) {
+                removeEntry(source.ownerKey, source.entryIndex);
+            } else if (source.kind === "agent" && source.agentIndex !== undefined && Array.isArray(document.agents)) {
+                removeEntry("agents", source.agentIndex);
+            } else {
+                demolishBuilding(source.ownerKey);
+            }
+
+            selectSource(null);
+            play("scrap");
+        }
+        : null;
+
+    useEffect(() => {
+        const onKey = (event: KeyboardEvent) => {
+            const target = event.target as HTMLElement | null;
+
+            if (target && (["INPUT", "TEXTAREA", "SELECT"].includes(target.tagName) || target.isContentEditable || target.closest(".monaco-editor"))) {
+                return;
+            }
+
+            if (event.key === "Delete" || event.key === "Backspace") {
+                if (demolishSource) {
+                    demolishSource();
+                } else if (selectedKey) {
+                    demolishBuilding(selectedKey);
+                }
+            } else if (event.key === "Escape") {
+                select(null);
+                selectSource(null);
+            }
+        };
+
+        window.addEventListener("keydown", onKey);
+
+        return () => window.removeEventListener("keydown", onKey);
+    });
+
     const unknownKeys = map.issues.filter(issue => issue.message.includes("is not a key of the agent document"));
 
     const build = (key: string) => {
         const building = all.find(each => each.capability.key === key);
+
+        if (building && building.present && repeatable.has(key)) {
+            setDepotDraft(key as "skills" | "mcp");
+
+            return;
+        }
 
         if (building && !building.present) {
             setCapability(key, defaultFor(shapesOf(building.capability.schema)[0], building.capability.example));
@@ -204,6 +276,10 @@ export function App() {
                         placingKey={placingKey}
                         draggingKey={draggingKey}
                         simulate={simulate}
+                        selectedSource={selectedSource}
+                        layout={here}
+                        onSourceTap={selectSource}
+                        onMove={(place, point) => { moveTo(place, point); play("snap"); }}
                         onBuildingTap={tap}
                         onDropBuilding={key => { build(key); setDragging(null); }}
                         onRefusedDrop={(key, sector) => {
@@ -223,6 +299,31 @@ export function App() {
                         }}
                         onTraffic={setTraffic} />
                     <MissionTracker objectives={objectives} />
+                    {Object.keys(here).length > 0 && (
+                        <button type="button" className="reset-layout" onClick={resetLayout} title="Put every building back where the layout places it">Reset layout</button>
+                    )}
+                    {source && (
+                        <SourceCard
+                            key={source.id}
+                            source={source}
+                            building={ownerOf(source.ownerKey)?.capability.building ?? source.kind}
+                            onConfigure={() => select(source.ownerKey)}
+                            onDemolish={demolishSource}
+                            onClose={() => selectSource(null)} />
+                    )}
+                    {depotDraft && (
+                        <DepotDialog
+                            kind={depotDraft}
+                            count={map.sources.filter(each => each.ownerKey === depotDraft).length}
+                            onCancel={() => setDepotDraft(null)}
+                            onBuild={(entry: JsonValue) => {
+                                appendEntry(depotDraft, entry);
+                                setDepotDraft(null);
+                                play("build");
+                                play("construct");
+                                window.setTimeout(() => play("online"), buildMs);
+                            }} />
+                    )}
                     {banner && (
                         <div key={banner.key} className="tier-banner" role="status">
                             <span className="tier-banner-title">{banner.title}</span>
