@@ -8,8 +8,8 @@ will match.
 ## 1. The look in one sentence
 
 A frozen night outpost seen from a tactical camera. The buildings are dark, heavy industrial
-metal dusted with snow, and each one glows with the light of the nature it serves: red for
-Data, green for Decision, blue for Direction. They are lit by their own glow and a cold moon.
+metal dusted with snow, and each one glows with the light of the nature it serves: ore orange
+for Data, green for Decision, blue for Direction. They are lit by their own glow and a cold moon.
 
 ## 2. Rules every asset follows
 
@@ -37,14 +37,16 @@ Generate each building twice, with the same composition and only the lighting ch
 
 | Use | Base | Glow |
 |---|---|---|
-| Data (Recall) | #E53935 | #FF5252 |
+| Data (Recall) | #FF9100 | #FFAB40 |
 | Decision (Think) | #43A047 | #69F0AE |
 | Direction (Act) | #1E88E5 | #40C4FF |
 | HQ, the brain | warm white core #FFF3E0 with a ring of all three colors | |
-| Approval and warnings | #FFB300 | #FFD54F |
-| Blocked and denied | #D50000 | |
+| Approval and warnings | #AA00FF | #E040FB |
+| Blocked, denied and errors (never a district) | #D50000 | #FF1744 |
 
-Only the nature color glows. Everything else stays in the cold steel and snow range.
+Only the nature color glows. Everything else stays in the cold steel and snow range. Red is
+reserved for things going wrong, so no building glows red. The three nature colors come from the
+Okabe-Ito palette's orange, sky blue and bluish green, which stay distinct for colorblind players.
 
 ## 4. The prompt template
 
@@ -76,11 +78,11 @@ Core, Reliable, and Enterprise or Critical maturity tiers. Every building is nam
 
 | Key | Building | Asset block |
 |---|---|---|
-| `brain` | Orchestration HQ | A large round reactor citadel. Its glowing core is visible through vertical slits, three exhaust stacks rise from it, and three heavy conduits leave its base at 120° apart, one red, one green, one blue. It is the biggest building, filling the whole diamond. Its glow is a warm white core with a tricolor ring. |
+| `brain` | Orchestration HQ | A large round reactor citadel. Its glowing core is visible through vertical slits, three exhaust stacks rise from it, and three heavy conduits leave its base at 120° apart, one orange, one green, one blue. It is the biggest building, filling the whole diamond. Its glow is a warm white core with a tricolor ring. |
 
 `nativeBrain` and `nativeBrainAnthropic` reuse the HQ. The map tints its core.
 
-### Data (Recall), red
+### Data (Recall), ore orange
 
 | Key | Ring | Building | Asset block |
 |---|---|---|---|
@@ -117,7 +119,7 @@ Core, Reliable, and Enterprise or Critical maturity tiers. Every building is nam
 | `allowTools` | 1 | Perimeter Wall | A straight wall segment with glowing seams, made to tile end to end. |
 | `permissions` | 2 | Command Post | A sandbagged command bunker with an antenna and a glowing map table under its awning. |
 | `risk` | 2 | Hazard Depot | A fenced yard holding three glowing canisters behind hazard stripes, with no symbols. |
-| `requireApproval` | 3 | Approval Bunker | A domed bunker with a heavy blast door and a large padlock emblem over it. The lock glows amber when Active; the rest glows blue. |
+| `requireApproval` | 3 | Approval Bunker | A domed bunker with a heavy blast door and a large padlock emblem over it. The lock glows magenta when Active; the rest glows blue. |
 | `mcp` | 3 | MCP Outpost | A satellite uplink with a large tilted dish on a turntable and a glowing cable trench. |
 | `agents` | 3 | Sub-Agent Base | A miniature HQ about a third of the main citadel's size, on a raised pad. |
 | `effectLedger` | 3 | Effect Ledger Vault | A vault with one big glowing tally wheel on its face. |
@@ -129,10 +131,10 @@ These sheets have the same style and transparent background, at 256 × 256 px pe
 
 | Asset | Description |
 |---|---|
-| `units/harvester` | A small tracked hauler with a glowing red cargo bed. Draw 8 facings in 45° steps. |
+| `units/harvester` | A small tracked hauler with a glowing orange cargo bed. Draw 8 facings in 45° steps. |
 | `units/squad` | Three small armored figures in blue-lit suits, shoulder to shoulder, with no faces. Draw 8 facings. |
 | `effects/packet` | A glowing data cube, 64 px, drawn once in white so the map can tint it. |
-| `effects/padlock` | An amber padlock icon, 128 px, flat-lit. |
+| `effects/padlock` | A magenta padlock icon, 128 px, flat-lit. |
 
 ## 6. Checking an asset
 

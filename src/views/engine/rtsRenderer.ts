@@ -29,7 +29,7 @@ const squash = 0.55;
 const footprint = 124;
 const hqFootprint = 290;
 const deniedColor = 0xff1744;
-const amberColor = 0xffc107;
+const approvalColor = 0xe040fb;
 const packetSpeed = 620;
 const poolSize = 6000;
 
@@ -405,7 +405,7 @@ export class RtsRenderer {
                 const building = [map.hq, ...map.buildings].find(each => each.capability.key === key);
 
                 if (building) {
-                    this.burst(key === "brain" ? { x: 0, y: 0 } : building.slot, 0xff8a65, 30, 200);
+                    this.burst(key === "brain" ? { x: 0, y: 0 } : building.slot, 0xb8c7ff, 30, 200);
                 }
             }
         }
@@ -583,11 +583,11 @@ export class RtsRenderer {
                 break;
             default: {
                 // Data deposits: folders and files to recall from, as crystal fields.
-                diamond(g, 0, 0, 84).fill({ color: 0x120d10, alpha: 0.9 }).stroke({ width: 1.5, color, alpha: 0.45 });
+                diamond(g, 0, 0, 84).fill({ color: 0x14100a, alpha: 0.9 }).stroke({ width: 1.5, color, alpha: 0.45 });
                 const shards: [number, number, number][] = [[-16, 4, 34], [6, -4, 46], [22, 6, 26], [-4, 12, 22]];
 
                 for (const [x, y, h] of shards) {
-                    g.poly([x - 7, y, x, y - h, x + 7, y, x, y + 4]).fill({ color: 0x5c1a1d });
+                    g.poly([x - 7, y, x, y - h, x + 7, y, x, y + 4]).fill({ color: 0x5c3608 });
                     g.poly([x, y - h, x + 7, y, x, y + 4]).fill({ color });
                 }
 
@@ -644,7 +644,7 @@ export class RtsRenderer {
             return;
         }
 
-        const color = event.denied ? deniedColor : event.held ? amberColor
+        const color = event.denied ? deniedColor : event.held ? approvalColor
             : event.nature === "Identity" ? 0xfff3e0 : natureColors[event.nature].glow;
 
         if (event.from === event.to) {
@@ -732,8 +732,8 @@ export class RtsRenderer {
 
     private padlock(at: Point): void {
         const lock = new Graphics();
-        lock.roundRect(-14, -12, 28, 22, 4).fill({ color: amberColor });
-        lock.arc(0, -12, 9, Math.PI, 0).stroke({ width: 4, color: amberColor });
+        lock.roundRect(-14, -12, 28, 22, 4).fill({ color: approvalColor });
+        lock.arc(0, -12, 9, Math.PI, 0).stroke({ width: 4, color: approvalColor });
         lock.circle(0, -2, 3).fill({ color: 0x3a2a00 });
         lock.position.set(at.x, at.y - 70);
         this.effects.addChild(lock);
