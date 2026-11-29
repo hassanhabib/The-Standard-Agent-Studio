@@ -5,6 +5,7 @@
 import { describe, expect, it, vi } from "vitest";
 import type { Capability } from "../../../../src/models/capabilities/capability";
 import type { ICapabilityService } from "../../../../src/services/foundations/capabilities/capabilityService";
+import type { ISourceService } from "../../../../src/services/foundations/sources/sourceService";
 import { LayoutService } from "../../../../src/services/foundations/layouts/layoutService";
 import { MapOrchestrationService } from "../../../../src/services/orchestrations/maps/mapOrchestrationService";
 
@@ -27,7 +28,8 @@ describe("MapOrchestrationService", () => {
 
         const capabilityService: ICapabilityService = { retrieveAllCapabilities: vi.fn(() => capabilities) };
         const layoutService = new LayoutService();
-        const service = new MapOrchestrationService(capabilityService, layoutService);
+        const sourceService: ISourceService = { retrieveAllSources: vi.fn(() => []) };
+        const service = new MapOrchestrationService(capabilityService, layoutService, sourceService);
         const document = { name: "teller", brain: { apiUrl: "u", model: "m" }, knowledge: "Knowledge" };
 
         const slots = layoutService.layOutSlots([
@@ -54,5 +56,26 @@ describe("MapOrchestrationService", () => {
             { ...state(capabilities[3]), slot: slots[2], companions: [state(capabilities[4])] },
             { ...state(capabilities[5]), slot: slots[3], companions: [] }
         ]);
+    });
+
+    it("ShouldRetrieveTheFrontierEachSourceAtItsPlace", () => {
+        // given
+        const sources = [
+            { id: "skills:Skills", kind: "skills" as const, label: "Skills", ownerKey: "skills", nature: "Data" as const },
+            { id: "mcp:a", kind: "mcp" as const, label: "a", ownerKey: "mcp", nature: "Direction" as const }
+        ];
+
+        const capabilityService: ICapabilityService = { retrieveAllCapabilities: vi.fn(() => []) };
+        const sourceService: ISourceService = { retrieveAllSources: vi.fn(() => sources) };
+        const layoutService = new LayoutService();
+        const service = new MapOrchestrationService(capabilityService, layoutService, sourceService);
+        const document = { skills: "Skills" };
+
+        // when
+        const actualFrontier = service.retrieveFrontier(document);
+
+        // then
+        expect(sourceService.retrieveAllSources).toHaveBeenCalledWith(document);
+        expect(actualFrontier).toEqual(layoutService.layOutFrontier(sources));
     });
 });

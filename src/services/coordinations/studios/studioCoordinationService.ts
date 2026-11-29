@@ -36,7 +36,8 @@ export class StudioCoordinationService implements IStudioCoordinationService {
             buildings: buildings.filter(building => building !== hq),
             issues: assessment.issues,
             readiness: assessment.readiness,
-            fogged: !seen
+            fogged: !seen,
+            sources: []
         };
     }
 }

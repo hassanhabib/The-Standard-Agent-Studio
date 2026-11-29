@@ -3,6 +3,7 @@
 // Licensed under the The Standard Software License (TSSL)
 // ---------------------------------------------------------------
 import type { Capability } from "../capabilities/capability";
+import type { PlacedSource } from "../frontiers/source";
 import type { JsonValue } from "../documents/agentDocument";
 import type { DocumentIssue } from "../documents/documentIssue";
 import type { PolarSlot } from "../layouts/polarLayout";
@@ -34,4 +35,5 @@ export interface StudioMap extends Assessment {
     hq: Building;
     buildings: Building[];
     fogged: boolean;
+    sources: PlacedSource[];
 }

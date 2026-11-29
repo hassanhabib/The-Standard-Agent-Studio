@@ -6,16 +6,24 @@ import type { AgentDocument } from "../../../models/documents/agentDocument";
 import type { Capability } from "../../../models/capabilities/capability";
 import type { Building, CapabilityState } from "../../../models/studios/studioMap";
 import type { ICapabilityService } from "../../foundations/capabilities/capabilityService";
+import type { PlacedSource } from "../../../models/frontiers/source";
+import type { ISourceService } from "../../foundations/sources/sourceService";
 import type { ILayoutService } from "../../foundations/layouts/layoutService";
 
 export interface IMapOrchestrationService {
     retrieveAllBuildings(document: AgentDocument): Building[];
+    retrieveFrontier(document: AgentDocument): PlacedSource[];
 }
 
 export class MapOrchestrationService implements IMapOrchestrationService {
     constructor(
         private readonly capabilityService: ICapabilityService,
-        private readonly layoutService: ILayoutService) { }
+        private readonly layoutService: ILayoutService,
+        private readonly sourceService: ISourceService) { }
+
+    public retrieveFrontier(_document: AgentDocument): PlacedSource[] {
+        return [];
+    }
 
     public retrieveAllBuildings(document: AgentDocument): Building[] {
         const capabilities = this.capabilityService.retrieveAllCapabilities();

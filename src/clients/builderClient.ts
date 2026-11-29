@@ -13,6 +13,7 @@ import { CodeService } from "../services/foundations/codes/codeService";
 import { DocumentSerializationService } from "../services/foundations/documentSerializations/documentSerializationService";
 import { DocumentValidationService } from "../services/foundations/documentValidations/documentValidationService";
 import { DraftService } from "../services/foundations/drafts/draftService";
+import { SourceService } from "../services/foundations/sources/sourceService";
 import { LayoutService } from "../services/foundations/layouts/layoutService";
 import { ReadinessService } from "../services/foundations/readiness/readinessService";
 import { StudioCoordinationService } from "../services/coordinations/studios/studioCoordinationService";
@@ -26,7 +27,7 @@ export function createStudioClient() {
     const capabilityService = new CapabilityService(schemaBroker);
 
     const studio = new StudioCoordinationService(
-        new MapOrchestrationService(capabilityService, new LayoutService()),
+        new MapOrchestrationService(capabilityService, new LayoutService(), new SourceService()),
         new AssessmentOrchestrationService(
             capabilityService,
             new DocumentValidationService(new ValidationBroker()),

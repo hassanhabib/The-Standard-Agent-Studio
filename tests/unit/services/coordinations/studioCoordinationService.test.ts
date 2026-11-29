@@ -4,6 +4,7 @@
 // ---------------------------------------------------------------
 import { describe, expect, it, vi } from "vitest";
 import type { Capability } from "../../../../src/models/capabilities/capability";
+import type { PlacedSource } from "../../../../src/models/frontiers/source";
 import type { DocumentIssue } from "../../../../src/models/documents/documentIssue";
 import type { Assessment, Building } from "../../../../src/models/studios/studioMap";
 import type { IAssessmentOrchestrationService } from "../../../../src/services/orchestrations/assessments/assessmentOrchestrationService";
@@ -18,9 +19,11 @@ const building = (key: string, present: boolean, companions: string[] = []): Bui
     companions: companions.map(companion => ({ capability: { key: companion } as Capability, present: true, issues: [] }))
 });
 
+const frontier: PlacedSource[] = [{ id: "mcp:a", kind: "mcp", label: "a", ownerKey: "mcp", nature: "Direction", angle: 90, radius: 800, x: 0, y: 440 }];
+
 const create = (buildings: Building[], issues: DocumentIssue[] = []) => {
     const assessment: Assessment = { issues, readiness: { profiles: [] } };
-    const map: IMapOrchestrationService = { retrieveAllBuildings: vi.fn(() => buildings) };
+    const map: IMapOrchestrationService = { retrieveAllBuildings: vi.fn(() => buildings), retrieveFrontier: vi.fn(() => frontier) };
     const assessments: IAssessmentOrchestrationService = { assessDocument: vi.fn(() => assessment) };
 
     return { service: new StudioCoordinationService(map, assessments), assessment };
@@ -50,6 +53,7 @@ describe("StudioCoordinationService", () => {
         expect(actualMap.issues).toEqual(issues);
         expect(actualMap.readiness).toBe(assessment.readiness);
         expect(actualMap.fogged).toBe(false);
+        expect(actualMap.sources).toBe(frontier);
     });
 
     it.each([
