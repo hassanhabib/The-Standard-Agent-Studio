@@ -8,9 +8,7 @@ import type { CapabilityPlacement } from "../../../../src/models/capabilities/ca
 import type { JsonSchema } from "../../../../src/models/schemas/jsonSchema";
 import {
     CapabilityDependencyException,
-    CapabilityValidationException,
-    FailedCapabilitySchemaException,
-    InvalidCapabilityPlacementException
+    FailedCapabilitySchemaException
 } from "../../../../src/models/capabilities/exceptions";
 import { CapabilityService } from "../../../../src/services/foundations/capabilities/capabilityService";
 
@@ -56,43 +54,49 @@ describe("CapabilityService", () => {
     });
 });
 
-describe("CapabilityService validations", () => {
-    it("ShouldThrowValidationExceptionOnRetrieveAllIfAnatomyAndDocumentDisagree", () => {
+describe("CapabilityService frontier", () => {
+    it.each([
+        ["forecast", "Forecasts what the tools will cost before they run.", "Direction"],
+        ["vectorIndex", "A knowledge index the agent recalls passages from.", "Data"],
+        ["moderator", "A guardian that screens the request.", "Decision"],
+        ["zeta", "Something nobody has described yet.", "Decision"]
+    ] as const)("ShouldPlaceAKeyTheStudioDoesNotKnowOnTheFrontier %s", (key, description, expectedNature) => {
+        // given
+        const schema = randomSchema(["brain", "skills"]);
+        schema.properties![key] = { description, anyOf: [{ type: "string" }], examples: ["x"] };
+        const service = new CapabilityService(createSchemaBroker(schema), randomPlacements());
+
+        // when
+        const actual = service.retrieveAllCapabilities().find(capability => capability.key === key);
+
+        // then
+        expect(actual).toEqual({
+            key,
+            title: key.replace(/([A-Z])/g, " $1").replace(/^./, first => first.toUpperCase()),
+            building: "Frontier Outpost",
+            nature: expectedNature,
+            ring: 3,
+            inferred: true,
+            description,
+            schema: schema.properties![key],
+            example: "x"
+        });
+    });
+
+    it("ShouldLeaveOutAPlacementTheSchemaNoLongerHas", () => {
         // given
         const placements = [
             ...randomPlacements(),
             { key: "retired", title: "Retired", building: "Old", nature: "Data", ring: 1 } as CapabilityPlacement
         ];
 
-        const schema = randomSchema(["brain", "skills", "buget"]);
-        const service = new CapabilityService(createSchemaBroker(schema), placements);
-
-        const invalidCapabilityPlacementException = new InvalidCapabilityPlacementException();
-
-        invalidCapabilityPlacementException.upsertDataList(
-            "buget", "Key is in the agent document but has no place in the anatomy");
-
-        invalidCapabilityPlacementException.upsertDataList(
-            "retired", "Key has a place in the anatomy but is not in the agent document");
-
-        const expectedCapabilityValidationException =
-            new CapabilityValidationException(invalidCapabilityPlacementException);
+        const service = new CapabilityService(createSchemaBroker(randomSchema(["brain", "skills"])), placements);
 
         // when
-        const retrieveAllAction = () => service.retrieveAllCapabilities();
+        const actualKeys = service.retrieveAllCapabilities().map(capability => capability.key);
 
         // then
-        expect(retrieveAllAction).toThrow(CapabilityValidationException);
-
-        try {
-            retrieveAllAction();
-        } catch (error) {
-            const actual = error as CapabilityValidationException;
-            expect(actual.message).toBe(expectedCapabilityValidationException.message);
-            expect(actual.innerException).toBeInstanceOf(InvalidCapabilityPlacementException);
-            expect((actual.innerException as InvalidCapabilityPlacementException).data)
-                .toEqual(invalidCapabilityPlacementException.data);
-        }
+        expect(actualKeys).toEqual(["skills", "brain"]);
     });
 });
 
@@ -121,14 +125,14 @@ describe("CapabilityService exceptions", () => {
         }
     });
 
-    it("ShouldPlaceEveryKeyOfTheEmittedAgentDocument", () => {
+    it("ShouldPlaceEveryKeyOfTheEmittedAgentDocumentByHand", () => {
         // given
         const service = new CapabilityService(new SchemaBroker());
 
         // when
-        const retrieveAllAction = () => service.retrieveAllCapabilities();
+        const inferred = service.retrieveAllCapabilities().filter(capability => capability.inferred);
 
         // then
-        expect(retrieveAllAction).not.toThrow();
+        expect(inferred.map(capability => capability.key)).toEqual([]);
     });
 });
