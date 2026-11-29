@@ -1,0 +1,875 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "Standard.Agents agent document",
+  "description": "The whole configurable surface of a StandardAgent as data: one key per builder verb.",
+  "type": "object",
+  "additionalProperties": false,
+  "properties": {
+    "name": {
+      "description": "The agent's name; a handoff calls agents by it.",
+      "anyOf": [
+        {
+          "type": "string"
+        }
+      ],
+      "examples": [
+        "refund-desk"
+      ]
+    },
+    "description": {
+      "description": "What the agent is for, as a registry advertises it.",
+      "anyOf": [
+        {
+          "type": "string"
+        }
+      ],
+      "examples": [
+        "Handles refunds and invoices."
+      ]
+    },
+    "brain": {
+      "description": "The text-protocol brain on an OpenAI-compatible endpoint.",
+      "anyOf": [
+        {
+          "type": "object",
+          "additionalProperties": false,
+          "properties": {
+            "apiUrl": {
+              "type": "string"
+            },
+            "apiKey": {
+              "type": "string"
+            },
+            "model": {
+              "type": "string"
+            },
+            "temperature": {
+              "type": "number"
+            },
+            "maxTokens": {
+              "type": "integer",
+              "exclusiveMinimum": 0
+            },
+            "timeoutSeconds": {
+              "type": "integer",
+              "exclusiveMinimum": 0
+            }
+          },
+          "required": [
+            "apiUrl",
+            "model"
+          ]
+        }
+      ],
+      "examples": [
+        {
+          "apiUrl": "http://localhost:11434/v1/",
+          "model": "LLooMA2.0"
+        }
+      ]
+    },
+    "nativeBrain": {
+      "description": "A native tool-calling brain on an OpenAI-compatible endpoint.",
+      "anyOf": [
+        {
+          "type": "object",
+          "additionalProperties": false,
+          "properties": {
+            "apiUrl": {
+              "type": "string"
+            },
+            "apiKey": {
+              "type": "string"
+            },
+            "model": {
+              "type": "string"
+            },
+            "temperature": {
+              "type": "number"
+            },
+            "maxTokens": {
+              "type": "integer",
+              "exclusiveMinimum": 0
+            }
+          },
+          "required": [
+            "apiUrl",
+            "model"
+          ]
+        }
+      ],
+      "examples": [
+        {
+          "apiUrl": "http://localhost:11434/v1/",
+          "model": "LLooMA2.0"
+        }
+      ]
+    },
+    "nativeBrainAnthropic": {
+      "description": "A native tool-calling brain on the Anthropic Messages API.",
+      "anyOf": [
+        {
+          "type": "object",
+          "additionalProperties": false,
+          "properties": {
+            "apiKey": {
+              "type": "string"
+            },
+            "model": {
+              "type": "string"
+            },
+            "temperature": {
+              "type": "number"
+            },
+            "maxTokens": {
+              "type": "integer",
+              "exclusiveMinimum": 0
+            }
+          },
+          "required": [
+            "apiKey",
+            "model"
+          ]
+        }
+      ],
+      "examples": [
+        {
+          "apiKey": "k",
+          "model": "claude-sonnet-5"
+        }
+      ]
+    },
+    "skills": {
+      "description": "A skills folder, or several.",
+      "anyOf": [
+        {
+          "type": "string"
+        },
+        {
+          "type": "array",
+          "minItems": 1,
+          "items": {
+            "type": "string"
+          }
+        }
+      ],
+      "examples": [
+        "Skills"
+      ]
+    },
+    "knowledge": {
+      "description": "A knowledge folder, or the folder with its pattern and ranking.",
+      "anyOf": [
+        {
+          "type": "string"
+        },
+        {
+          "type": "object",
+          "additionalProperties": false,
+          "properties": {
+            "path": {
+              "type": "string"
+            },
+            "pattern": {
+              "type": "string"
+            },
+            "maxResults": {
+              "type": "integer",
+              "exclusiveMinimum": 0
+            },
+            "minScore": {
+              "type": "number"
+            }
+          },
+          "required": [
+            "path"
+          ]
+        }
+      ],
+      "examples": [
+        "Knowledge"
+      ]
+    },
+    "memory": {
+      "description": "A memory file, or false to run without one.",
+      "anyOf": [
+        {
+          "type": "string"
+        },
+        {
+          "type": "boolean",
+          "const": false
+        }
+      ],
+      "examples": [
+        "memory.txt"
+      ]
+    },
+    "mcp": {
+      "description": "An MCP server by URL, or with its auth, or a command that starts one, or several.",
+      "anyOf": [
+        {
+          "type": "string"
+        },
+        {
+          "type": "object",
+          "additionalProperties": false,
+          "properties": {
+            "endpointUrl": {
+              "type": "string"
+            },
+            "relativeUrl": {
+              "type": "string"
+            },
+            "timeoutSeconds": {
+              "type": "integer",
+              "exclusiveMinimum": 0
+            },
+            "bearerToken": {
+              "type": "string"
+            },
+            "apiKey": {
+              "type": "string"
+            },
+            "apiKeyHeader": {
+              "type": "string"
+            },
+            "command": {
+              "type": "string"
+            },
+            "arguments": {
+              "type": "array",
+              "items": {
+                "type": "string"
+              }
+            },
+            "args": {
+              "type": "array",
+              "items": {
+                "type": "string"
+              }
+            },
+            "environmentVariables": {
+              "type": "object"
+            },
+            "env": {
+              "type": "object"
+            },
+            "workingDirectory": {
+              "type": "string"
+            }
+          }
+        },
+        {
+          "type": "array",
+          "minItems": 1,
+          "items": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "object",
+                "additionalProperties": false,
+                "properties": {
+                  "endpointUrl": {
+                    "type": "string"
+                  },
+                  "relativeUrl": {
+                    "type": "string"
+                  },
+                  "timeoutSeconds": {
+                    "type": "integer",
+                    "exclusiveMinimum": 0
+                  },
+                  "bearerToken": {
+                    "type": "string"
+                  },
+                  "apiKey": {
+                    "type": "string"
+                  },
+                  "apiKeyHeader": {
+                    "type": "string"
+                  },
+                  "command": {
+                    "type": "string"
+                  },
+                  "arguments": {
+                    "type": "array",
+                    "items": {
+                      "type": "string"
+                    }
+                  },
+                  "args": {
+                    "type": "array",
+                    "items": {
+                      "type": "string"
+                    }
+                  },
+                  "environmentVariables": {
+                    "type": "object"
+                  },
+                  "env": {
+                    "type": "object"
+                  },
+                  "workingDirectory": {
+                    "type": "string"
+                  }
+                }
+              }
+            ]
+          }
+        }
+      ],
+      "examples": [
+        "http://localhost:8080/mcp/"
+      ]
+    },
+    "agents": {
+      "description": "A folder of agent documents, or inline members, for handoffs.",
+      "anyOf": [
+        {
+          "type": "string"
+        },
+        {
+          "type": "array",
+          "minItems": 1,
+          "items": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "object"
+              }
+            ]
+          }
+        }
+      ],
+      "examples": [
+        "Agents"
+      ]
+    },
+    "gate": {
+      "description": "The guardian that screens the request, on an endpoint.",
+      "anyOf": [
+        {
+          "type": "object",
+          "additionalProperties": false,
+          "properties": {
+            "apiUrl": {
+              "type": "string"
+            },
+            "apiKey": {
+              "type": "string"
+            },
+            "model": {
+              "type": "string"
+            },
+            "temperature": {
+              "type": "number"
+            },
+            "maxTokens": {
+              "type": "integer",
+              "exclusiveMinimum": 0
+            },
+            "timeoutSeconds": {
+              "type": "integer",
+              "exclusiveMinimum": 0
+            }
+          },
+          "required": [
+            "apiUrl",
+            "model"
+          ]
+        }
+      ],
+      "examples": [
+        {
+          "apiUrl": "http://localhost:11434/v1/",
+          "model": "LLooMA2.0"
+        }
+      ]
+    },
+    "ruleGate": {
+      "description": "Patterns the gate refuses without a model.",
+      "anyOf": [
+        {
+          "type": "array",
+          "minItems": 1,
+          "items": {
+            "type": "string"
+          }
+        }
+      ],
+      "examples": [
+        [
+          "password"
+        ]
+      ]
+    },
+    "judge": {
+      "description": "The guardian that reviews the answer, on an endpoint.",
+      "anyOf": [
+        {
+          "type": "object",
+          "additionalProperties": false,
+          "properties": {
+            "apiUrl": {
+              "type": "string"
+            },
+            "apiKey": {
+              "type": "string"
+            },
+            "model": {
+              "type": "string"
+            },
+            "temperature": {
+              "type": "number"
+            },
+            "maxTokens": {
+              "type": "integer",
+              "exclusiveMinimum": 0
+            },
+            "timeoutSeconds": {
+              "type": "integer",
+              "exclusiveMinimum": 0
+            }
+          },
+          "required": [
+            "apiUrl",
+            "model"
+          ]
+        }
+      ],
+      "examples": [
+        {
+          "apiUrl": "http://localhost:11434/v1/",
+          "model": "LLooMA2.0"
+        }
+      ]
+    },
+    "ruleJudge": {
+      "description": "Patterns the judge rejects without a model.",
+      "anyOf": [
+        {
+          "type": "array",
+          "minItems": 1,
+          "items": {
+            "type": "string"
+          }
+        }
+      ],
+      "examples": [
+        [
+          "as an AI"
+        ]
+      ]
+    },
+    "contract": {
+      "description": "The JSON Schema the answer must satisfy, embedded.",
+      "anyOf": [
+        {
+          "type": "object"
+        }
+      ],
+      "examples": [
+        {
+          "type": "object"
+        }
+      ]
+    },
+    "constitution": {
+      "description": "The law above both guardians, a Markdown file.",
+      "anyOf": [
+        {
+          "type": "string"
+        }
+      ],
+      "examples": [
+        "Constitution/ethics.md"
+      ]
+    },
+    "consumption": {
+      "description": "The consumption prompt, a Markdown file.",
+      "anyOf": [
+        {
+          "type": "string"
+        }
+      ],
+      "examples": [
+        "Consumption/rules.md"
+      ]
+    },
+    "redact": {
+      "description": "PII redaction at the brain boundary: true for the default rules, or your own.",
+      "anyOf": [
+        {
+          "type": "boolean"
+        },
+        {
+          "type": "object",
+          "additionalProperties": false,
+          "properties": {
+            "rules": {
+              "type": "array",
+              "items": {
+                "type": "object",
+                "additionalProperties": false,
+                "properties": {
+                  "label": {
+                    "type": "string"
+                  },
+                  "pattern": {
+                    "type": "string"
+                  }
+                },
+                "required": [
+                  "label",
+                  "pattern"
+                ]
+              }
+            }
+          },
+          "required": [
+            "rules"
+          ]
+        }
+      ],
+      "examples": [
+        true
+      ]
+    },
+    "maxTurns": {
+      "description": "How many turns a run may take.",
+      "anyOf": [
+        {
+          "type": "integer"
+        }
+      ],
+      "examples": [
+        7
+      ]
+    },
+    "identicalCallLimit": {
+      "description": "How many times a run may ask for an act the ledger already answered.",
+      "anyOf": [
+        {
+          "type": "integer"
+        }
+      ],
+      "examples": [
+        8
+      ]
+    },
+    "citeKnowledge": {
+      "description": "End each answer with the sources of its knowledge: true, false, or the line's prefix.",
+      "anyOf": [
+        {
+          "type": "boolean"
+        },
+        {
+          "type": "string"
+        }
+      ],
+      "examples": [
+        true
+      ]
+    },
+    "allowTools": {
+      "description": "The only tools the agent may call; empty closes the perimeter.",
+      "anyOf": [
+        {
+          "type": "array",
+          "minItems": 1,
+          "items": {
+            "type": "string"
+          }
+        }
+      ],
+      "examples": [
+        [
+          "calculator"
+        ]
+      ]
+    },
+    "permissions": {
+      "description": "The disposition toward acts nothing names.",
+      "anyOf": [
+        {
+          "type": "string",
+          "enum": [
+            "Open",
+            "Ask",
+            "Deny"
+          ]
+        }
+      ],
+      "examples": [
+        "Ask"
+      ]
+    },
+    "risk": {
+      "description": "Which tools carry which risk level.",
+      "anyOf": [
+        {
+          "type": "object",
+          "additionalProperties": false,
+          "properties": {
+            "Safe": {
+              "type": "array",
+              "items": {
+                "type": "string"
+              }
+            },
+            "Sensitive": {
+              "type": "array",
+              "items": {
+                "type": "string"
+              }
+            },
+            "Irreversible": {
+              "type": "array",
+              "items": {
+                "type": "string"
+              }
+            }
+          }
+        }
+      ],
+      "examples": [
+        {
+          "Irreversible": [
+            "wire_transfer"
+          ]
+        }
+      ]
+    },
+    "requireApproval": {
+      "description": "Tools a person must approve before they run.",
+      "anyOf": [
+        {
+          "type": "array",
+          "minItems": 1,
+          "items": {
+            "type": "string"
+          }
+        }
+      ],
+      "examples": [
+        [
+          "wire_transfer"
+        ]
+      ]
+    },
+    "logTo": {
+      "description": "The human-readable trace, a file, or the file with its verbosity.",
+      "anyOf": [
+        {
+          "type": "string"
+        },
+        {
+          "type": "object",
+          "additionalProperties": false,
+          "properties": {
+            "path": {
+              "type": "string"
+            },
+            "verbosity": {
+              "type": "string",
+              "enum": [
+                "Summary",
+                "Natures",
+                "Full"
+              ]
+            }
+          },
+          "required": [
+            "path"
+          ]
+        }
+      ],
+      "examples": [
+        "log.txt"
+      ]
+    },
+    "audit": {
+      "description": "The decision log, JSON lines.",
+      "anyOf": [
+        {
+          "type": "string"
+        }
+      ],
+      "examples": [
+        "audit.jsonl"
+      ]
+    },
+    "auditPayloads": {
+      "description": "Record payloads in the decision log, as redaction leaves them.",
+      "anyOf": [
+        {
+          "type": "boolean"
+        }
+      ],
+      "examples": [
+        true
+      ]
+    },
+    "telemetry": {
+      "description": "OpenTelemetry spans and metrics, under this service name, or true.",
+      "anyOf": [
+        {
+          "type": "string"
+        },
+        {
+          "type": "boolean"
+        }
+      ],
+      "examples": [
+        "teller-agent"
+      ]
+    },
+    "sessions": {
+      "description": "Conversations kept in a folder, or the folder with its history bound.",
+      "anyOf": [
+        {
+          "type": "string"
+        },
+        {
+          "type": "object",
+          "additionalProperties": false,
+          "properties": {
+            "path": {
+              "type": "string"
+            },
+            "maxHistoryTurns": {
+              "type": "integer",
+              "exclusiveMinimum": 0
+            }
+          },
+          "required": [
+            "path"
+          ]
+        }
+      ],
+      "examples": [
+        "Sessions"
+      ]
+    },
+    "effectLedger": {
+      "description": "The run-once ledger folder.",
+      "anyOf": [
+        {
+          "type": "string"
+        }
+      ],
+      "examples": [
+        "ledger"
+      ]
+    },
+    "effectLeaseSeconds": {
+      "description": "How long an in-flight claim is presumed live.",
+      "anyOf": [
+        {
+          "type": "number"
+        }
+      ],
+      "examples": [
+        300
+      ]
+    },
+    "screenToolOutput": {
+      "description": "Screen tool results with the gate before the brain sees them.",
+      "anyOf": [
+        {
+          "type": "boolean"
+        }
+      ],
+      "examples": [
+        true
+      ]
+    },
+    "budget": {
+      "description": "Bounds on tokens, cost and wall clock.",
+      "anyOf": [
+        {
+          "type": "object",
+          "additionalProperties": false,
+          "properties": {
+            "maxTokens": {
+              "type": "integer",
+              "exclusiveMinimum": 0
+            },
+            "maxCostUsd": {
+              "type": "number",
+              "exclusiveMinimum": 0
+            },
+            "maxWallClockSeconds": {
+              "type": "number",
+              "exclusiveMinimum": 0
+            },
+            "costPerThousandTokens": {
+              "type": "number"
+            }
+          }
+        }
+      ],
+      "examples": [
+        {
+          "maxTokens": 50000
+        }
+      ]
+    },
+    "usage": {
+      "description": "How tokens are counted when the provider does not say.",
+      "anyOf": [
+        {
+          "type": "object",
+          "additionalProperties": false,
+          "properties": {
+            "charactersPerToken": {
+              "type": "number",
+              "exclusiveMinimum": 0
+            }
+          }
+        }
+      ],
+      "examples": [
+        {
+          "charactersPerToken": 4
+        }
+      ]
+    },
+    "resilience": {
+      "description": "Retries on the brain, as a count or an object.",
+      "anyOf": [
+        {
+          "type": "integer"
+        },
+        {
+          "type": "object",
+          "additionalProperties": false,
+          "properties": {
+            "retries": {
+              "type": "integer"
+            }
+          }
+        }
+      ],
+      "examples": [
+        3
+      ]
+    },
+    "compensateOnFailure": {
+      "description": "Unwind performed effects when the run fails.",
+      "anyOf": [
+        {
+          "type": "boolean"
+        }
+      ],
+      "examples": [
+        true
+      ]
+    }
+  }
+}
