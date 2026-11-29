@@ -37,7 +37,7 @@ export class StudioCoordinationService implements IStudioCoordinationService {
             issues: assessment.issues,
             readiness: assessment.readiness,
             fogged: !seen,
-            sources: []
+            sources: this.mapOrchestrationService.retrieveFrontier(document)
         };
     }
 }

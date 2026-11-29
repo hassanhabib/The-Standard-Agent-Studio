@@ -21,8 +21,8 @@ export class MapOrchestrationService implements IMapOrchestrationService {
         private readonly layoutService: ILayoutService,
         private readonly sourceService: ISourceService) { }
 
-    public retrieveFrontier(_document: AgentDocument): PlacedSource[] {
-        return [];
+    public retrieveFrontier(document: AgentDocument): PlacedSource[] {
+        return this.layoutService.layOutFrontier(this.sourceService.retrieveAllSources(document));
     }
 
     public retrieveAllBuildings(document: AgentDocument): Building[] {
