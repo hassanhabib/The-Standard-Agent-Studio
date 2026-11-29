@@ -4,9 +4,11 @@
 // ---------------------------------------------------------------
 
 import type { JsonSchema } from "../schemas/jsonSchema";
-import type { Nature, Region, Way } from "./nature";
+import type { Nature, Region } from "./nature";
 
-// Where a document key lives in the anatomy, and what the builder calls it in code.
+// Where a document key lives in the anatomy, and what the builder calls it in code: the Local
+// verb the document maps to, and the External (a provider) and Custom (your code) verbs, which
+// only code can reach.
 export interface CapabilityPlacement {
     key: string;
     title: string;
@@ -15,7 +17,8 @@ export interface CapabilityPlacement {
     companionOf?: string;
     csharpVerb?: string;
     pythonVerb?: string;
-    codeOnlyWays?: Way[];
+    externalVerb?: string;
+    customVerb?: string;
 }
 
 // A placement joined with the schema section that validates it.

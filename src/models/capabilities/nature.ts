@@ -18,5 +18,3 @@ export type Region =
     | "Execution"
     | "Bounds"
     | "Edges";
-
-export type Way = "Local" | "External" | "Custom";

@@ -51,9 +51,13 @@ export function Inspector({ slot, onChange, onOpenAgent }: InspectorProps) {
                 </ul>
             )}
 
-            {capability.codeOnlyWays && (
+            {(capability.externalVerb || capability.customVerb) && (
                 <p className="hint">
-                    This is the Local way. The External way (<code>.Use{capability.csharpVerb}(…)</code>, a provider package) and the Custom way (<code>.On{capability.csharpVerb}(…)</code>, your own code) are code, so they go in the exported C# or Python.
+                    This is the Local way.
+                    {capability.externalVerb && <> The External way, <code>.{capability.externalVerb}(…)</code> with a provider package,</>}
+                    {capability.externalVerb && capability.customVerb && " and"}
+                    {capability.customVerb && <> the Custom way, <code>.{capability.customVerb}(…)</code> with your own code,</>}
+                    {" "}are code, so they chain onto the exported C# or Python.
                 </p>
             )}
 
