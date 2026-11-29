@@ -14,6 +14,8 @@ import { configureAgentDocumentSchema } from "./ui/monacoSetup";
 import { TelemetryPanel } from "./ui/TelemetryPanel";
 import { TopHud } from "./ui/TopHud";
 import { TriadDrawer } from "./ui/TriadDrawer";
+import type { TrafficStats } from "./engine/traffic";
+import { agentTemplates } from "../models/templates/agentTemplates";
 
 const client = createStudioClient();
 configureAgentDocumentSchema(client.schema);
@@ -21,8 +23,9 @@ configureAgentDocumentSchema(client.schema);
 const fileNames: Record<ExportFormat, string> = { json: "agent.json", yaml: "agent.yaml", csharp: "Agent.cs", python: "agent.py" };
 
 export function App() {
-    const { root, path, selectedKey, placingKey, setRoot, setCapability, replaceCurrent, openAgent, closeTo, select, startPlacing } = useStudioStore();
+    const { root, path, selectedKey, placingKey, draggingKey, simulate, setRoot, setCapability, replaceCurrent, openAgent, closeTo, select, startPlacing, setDragging, setSimulate } = useStudioStore();
     const [notice, setNotice] = useState<string | null>(null);
+    const [traffic, setTraffic] = useState<TrafficStats | null>(null);
 
     useEffect(() => {
         const draft = client.exchanges.retrieveDraft();
@@ -88,7 +91,19 @@ export function App() {
                 onCrumb={closeTo}
                 onOpen={open}
                 onExport={() => save("json")}
-                onReset={() => { setRoot({}); setNotice("Back to the empty seed."); }} />
+                onReset={() => { setRoot({}); setNotice("Back to the empty seed."); }}
+                scenarios={agentTemplates.map(template => template.name)}
+                onScenario={name => {
+                    const template = agentTemplates.find(each => each.name === name);
+
+                    if (template) {
+                        setRoot(structuredClone(template.document));
+                        setNotice(`${template.name}: ${template.description}`);
+                    }
+                }}
+                simulate={simulate}
+                onSimulate={setSimulate}
+                traffic={traffic} />
 
             {unknownKeys.length > 0 && (
                 <div className="banner" role="alert">
@@ -97,9 +112,31 @@ export function App() {
             )}
 
             <main className="battlefield">
-                <BuildSidebar map={map} placingKey={placingKey} onChoose={key => (placingKey === key ? build(key) : startPlacing(key))} />
+                <BuildSidebar map={map} placingKey={placingKey} onChoose={key => (placingKey === key ? build(key) : startPlacing(key))} onDragging={setDragging} />
                 <div className="theatre">
-                    <MapView map={map} selectedKey={selectedKey} placingKey={placingKey} onBuildingTap={tap} onDropBuilding={build} />
+                    <MapView
+                        map={map}
+                        selectedKey={selectedKey}
+                        placingKey={placingKey}
+                        draggingKey={draggingKey}
+                        simulate={simulate}
+                        onBuildingTap={tap}
+                        onDropBuilding={key => { build(key); setDragging(null); }}
+                        onRefusedDrop={(key, sector) => {
+                            const building = all.find(each => each.capability.key === key);
+                            setDragging(null);
+                            setNotice(building
+                                ? `${building.capability.building} belongs in the ${building.capability.nature === "Identity" ? "centre" : `${building.capability.nature} district`}, not ${sector === "Centre" ? "the centre" : `the ${sector} district`}.`
+                                : null);
+                        }}
+                        onOpenAgent={index => {
+                            if (Array.isArray(document.agents) && typeof document.agents[index] === "object") {
+                                openAgent(index);
+                            } else {
+                                setNotice("That member lives in its own file. Open the file to step inside it.");
+                            }
+                        }}
+                        onTraffic={setTraffic} />
                     {placingKey && (
                         <div className="placing-hint" role="status">
                             Click the glowing slot to build, or choose it again in the panel. <button type="button" onClick={() => startPlacing(null)}>Cancel</button>
@@ -115,6 +152,7 @@ export function App() {
                     )}
                 </div>
                 <TelemetryPanel
+                    traffic={traffic}
                     document={document}
                     map={map}
                     onDocument={replaceCurrent}

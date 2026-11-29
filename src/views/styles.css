@@ -235,3 +235,32 @@ input[type="text"], input[type="number"], input[type="search"], select, textarea
     .hud-centre { order: 3; flex-basis: 100%; }
     .gauge { min-width: 0; flex: 1; }
 }
+
+/* ---- RTS polish: minimap, traffic gauges, live feed ---- */
+.theatre { position: relative; overflow: hidden; }
+.minimap { position: absolute; left: 12px; bottom: 12px; width: 220px; height: 134px; border: 1px solid rgba(184, 199, 255, 0.35); border-radius: 6px; box-shadow: 0 6px 24px rgba(0, 0, 0, 0.6); cursor: crosshair; z-index: 3; background: #06090e; }
+.gauge.traffic span:first-child { display: flex; gap: 10px; font-variant-numeric: tabular-nums; }
+.gauge.traffic .out, .traffic-totals .out { color: #40c4ff; }
+.gauge.traffic .in, .traffic-totals .in { color: #69f0ae; }
+.gauge.traffic .denied, .traffic-totals .denied { color: #ff5252; }
+.gauge.traffic .live { font-size: 10px; letter-spacing: 0.12em; color: #ffd54f; }
+.hud .toggle { display: inline-flex; align-items: center; gap: 6px; font-size: 12px; color: #c7d0dc; }
+.hud select { background: #121820; color: #e7edf5; border: 1px solid #2b3038; border-radius: 6px; padding: 6px 8px; font: inherit; font-size: 12px; }
+.traffic-totals { display: flex; flex-wrap: wrap; gap: 6px 14px; font-size: 12px; color: #9aa3b1; margin: 8px 0 10px; }
+.traffic-totals b { color: #e7edf5; font-variant-numeric: tabular-nums; }
+.feed { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 2px; font-size: 12px; max-height: none; }
+.feed li { display: grid; grid-template-columns: 16px 112px 1fr; gap: 6px; padding: 4px 6px; border-radius: 4px; background: rgba(255, 255, 255, 0.025); animation: feed-in 0.35s ease-out; }
+.feed li .arrow { color: #69f0ae; }
+.feed li.out .arrow { color: #40c4ff; }
+.feed li.denied { background: rgba(213, 0, 0, 0.12); }
+.feed li.denied .arrow, .feed li.denied .kind { color: #ff5252; }
+.feed .kind { color: #c7d0dc; font-weight: 600; overflow: hidden; text-overflow: ellipsis; }
+.feed .text { color: #9aa3b1; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+@keyframes feed-in { from { opacity: 0; transform: translateY(-4px); } to { opacity: 1; transform: none; } }
+@media (prefers-reduced-motion: reduce) { .feed li { animation: none; } }
+.hud-right { align-items: center; flex-wrap: nowrap; }
+.hud-right button { white-space: nowrap; }
+.hud select { width: auto; min-width: 0; }
+.hud-right .toggle input { width: auto; }
+.gauge.traffic { min-width: 150px; }
+@media (max-width: 1400px) { .hud-right { flex-wrap: wrap; } }

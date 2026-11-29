@@ -4,6 +4,7 @@
 // ---------------------------------------------------------------
 import type { AgentDocument } from "../../models/documents/agentDocument";
 import type { StudioMap } from "../../models/studios/studioMap";
+import type { TrafficStats } from "../engine/traffic";
 
 interface TopHudProps {
     document: AgentDocument;
@@ -13,6 +14,11 @@ interface TopHudProps {
     onOpen: () => void;
     onExport: () => void;
     onReset: () => void;
+    scenarios: string[];
+    onScenario: (name: string) => void;
+    simulate: boolean;
+    onSimulate: (simulate: boolean) => void;
+    traffic: TrafficStats | null;
 }
 
 function numberAt(value: unknown, key: string): number | undefined {
@@ -25,7 +31,7 @@ function numberAt(value: unknown, key: string): number | undefined {
     return undefined;
 }
 
-export function TopHud({ document, map, crumbs, onCrumb, onOpen, onExport, onReset }: TopHudProps) {
+export function TopHud({ document, map, crumbs, onCrumb, onOpen, onExport, onReset, scenarios, onScenario, simulate, onSimulate, traffic }: TopHudProps) {
     const tier = map.readiness.highest;
     const maxCost = numberAt(document.budget, "maxCostUsd");
     const maxTurns = typeof document.maxTurns === "number" ? document.maxTurns : undefined;
@@ -51,6 +57,14 @@ export function TopHud({ document, map, crumbs, onCrumb, onOpen, onExport, onRes
                     <span>BUDGET: $0.00 / {maxCost !== undefined ? `$${maxCost.toFixed(2)} MAX` : "UNBOUNDED"}</span>
                     <span className="gauge-bar"><span style={{ width: "0%" }} /></span>
                 </div>
+                <div className="gauge traffic" title={map.fogged ? "Fog of war: build a Telemetry Radar or an Audit Archive to see the run." : "Traffic over the last three seconds"}>
+                    <span>
+                        <b className="out">▲ {traffic ? traffic.outboundPerSecond.toFixed(1) : "0.0"}/s</b>
+                        <b className="in">▼ {traffic ? traffic.inboundPerSecond.toFixed(1) : "0.0"}/s</b>
+                        {traffic && traffic.denied > 0 && <b className="denied">✕ {traffic.denied}</b>}
+                    </span>
+                    <span className="live">{simulate ? (map.fogged ? "FOGGED" : "SIMULATED") : "PAUSED"}</span>
+                </div>
                 <div className="gauge turns">
                     <span>TURNS: 0 / {maxTurns ?? "default"}</span>
                     <span className="gauge-bar"><span style={{ width: "0%" }} /></span>
@@ -58,6 +72,13 @@ export function TopHud({ document, map, crumbs, onCrumb, onOpen, onExport, onRes
             </div>
             <div className="hud-right">
                 <button type="button" disabled title="Running a prompt needs the Studio host. It arrives in the next phase.">▶ Play / Test</button>
+                <label className="toggle" title="Plays turns the way the loop plays them, until the Studio host streams real runs.">
+                    <input type="checkbox" checked={simulate} onChange={event => onSimulate(event.target.checked)} /> Traffic
+                </label>
+                <select aria-label="Load a scenario" value="" onChange={event => event.target.value && onScenario(event.target.value)}>
+                    <option value="">Scenarios…</option>
+                    {scenarios.map(name => <option key={name} value={name}>{name}</option>)}
+                </select>
                 <button type="button" onClick={onOpen}>Open</button>
                 <button type="button" className="primary" onClick={onExport}>Export agent.json</button>
                 <button type="button" onClick={onReset}>Reset to Empty Seed</button>

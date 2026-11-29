@@ -8,8 +8,10 @@ import type { StudioMap } from "../../models/studios/studioMap";
 import type { ExportFormat } from "../../services/orchestrations/exchanges/documentExchangeOrchestrationService";
 import { OutputPanel } from "../components/OutputPanel";
 import { JsonEditor } from "./JsonEditor";
+import type { TrafficStats } from "../engine/traffic";
 
 interface TelemetryPanelProps {
+    traffic: TrafficStats | null;
     document: AgentDocument;
     map: StudioMap;
     onDocument: (document: AgentDocument) => void;
@@ -19,8 +21,8 @@ interface TelemetryPanelProps {
 
 type Tab = "telemetry" | "json" | "export" | "issues";
 
-export function TelemetryPanel({ document, map, onDocument, render, onSave }: TelemetryPanelProps) {
-    const [tab, setTab] = useState<Tab>("json");
+export function TelemetryPanel({ traffic, document, map, onDocument, render, onSave }: TelemetryPanelProps) {
+    const [tab, setTab] = useState<Tab>("telemetry");
     const tabs: { id: Tab; label: string }[] = [
         { id: "telemetry", label: "Telemetry" },
         { id: "json", label: "agent.json" },
@@ -43,7 +45,23 @@ export function TelemetryPanel({ document, map, onDocument, render, onSave }: Te
                         <h3>OPERATION TELEMETRY</h3>
                         {map.fogged
                             ? <p className="hint">Fog of war: build a Telemetry Radar or an Audit Archive to see the run move.</p>
-                            : <p className="hint">The radar is up. Live events arrive here once the Studio host runs the agent.</p>}
+                            : <p className="hint">Simulated turns, in the order the loop signals them. The Studio host replaces them with the real run.</p>}
+                        <div className="traffic-totals">
+                            <span><b>{traffic?.total ?? 0}</b> events</span>
+                            <span className="out"><b>{traffic ? traffic.outboundPerSecond.toFixed(1) : "0.0"}</b> out/s</span>
+                            <span className="in"><b>{traffic ? traffic.inboundPerSecond.toFixed(1) : "0.0"}</b> in/s</span>
+                            <span className="denied"><b>{traffic?.denied ?? 0}</b> refused</span>
+                            <span><b>{map.sources.length}</b> sources</span>
+                        </div>
+                        <ol className="feed">
+                            {(traffic?.recent ?? []).map((entry, index) => (
+                                <li key={`${entry.time}-${index}`} className={entry.denied ? "denied" : entry.direction}>
+                                    <span className="arrow">{entry.denied ? "✕" : entry.direction === "out" ? "▲" : "▼"}</span>
+                                    <span className="kind">{entry.kind}</span>
+                                    <span className="text">{entry.label}</span>
+                                </li>
+                            ))}
+                        </ol>
                     </div>
                 )}
                 {tab === "json" && <JsonEditor document={document} onDocument={onDocument} />}

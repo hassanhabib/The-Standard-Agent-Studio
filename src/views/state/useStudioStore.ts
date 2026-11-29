@@ -12,6 +12,10 @@ interface StudioState {
     path: number[];
     selectedKey: string | null;
     placingKey: string | null;
+    draggingKey: string | null;
+    simulate: boolean;
+    setDragging: (key: string | null) => void;
+    setSimulate: (simulate: boolean) => void;
     setRoot: (root: AgentDocument) => void;
     setCapability: (key: string, value: JsonValue | undefined) => void;
     replaceCurrent: (document: AgentDocument) => void;
@@ -42,6 +46,10 @@ export const useStudioStore = create<StudioState>(set => ({
     path: [],
     selectedKey: null,
     placingKey: null,
+    draggingKey: null,
+    simulate: true,
+    setDragging: draggingKey => set({ draggingKey }),
+    setSimulate: simulate => set({ simulate }),
     setRoot: root => set({ root, path: [], selectedKey: null, placingKey: null }),
     setCapability: (key, value) => set(state => {
         const { [key]: _previous, ...rest } = documentAt(state.root, state.path);
