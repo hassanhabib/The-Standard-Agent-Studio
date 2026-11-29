@@ -835,6 +835,8 @@ export class RtsRenderer {
     }
 
     private flyPackets(dt: number): void {
+        const zoom = Math.max(1, Math.min(3, 0.7 / this.world.scale.x));
+
         for (const flight of [...this.flights]) {
             flight.t += dt / flight.duration;
             const done = flight.t >= 1;
@@ -844,7 +846,7 @@ export class RtsRenderer {
                 const u = 1 - t;
                 particle.x = u * u * flight.from.x + 2 * u * t * flight.control.x + t * t * flight.to.x;
                 particle.y = u * u * flight.from.y + 2 * u * t * flight.control.y + t * t * flight.to.y;
-                const scale = (index === 0 ? 0.34 : 0.26 - index * 0.03);
+                const scale = (index === 0 ? 0.34 : 0.26 - index * 0.03) * zoom;
                 particle.scaleX = scale;
                 particle.scaleY = scale;
                 particle.alpha = index === 0 ? 1 : 0.75 - index * 0.11;

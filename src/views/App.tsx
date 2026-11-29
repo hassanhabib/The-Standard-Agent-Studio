@@ -37,6 +37,16 @@ export function App() {
 
     useEffect(() => client.exchanges.keepDraft(root), [root]);
 
+    useEffect(() => {
+        if (!notice) {
+            return;
+        }
+
+        const timer = window.setTimeout(() => setNotice(null), 6000);
+
+        return () => window.clearTimeout(timer);
+    }, [notice]);
+
     const document = documentAt(root, path);
     const map = useMemo(() => client.studio.describeMap(document), [document]);
     const all = [map.hq, ...map.buildings];
