@@ -96,7 +96,7 @@ describe("DocumentValidationService", () => {
 
     it("ShouldValidateAnInlineAgentAsAnAgentDocument", () => {
         // given
-        const document: AgentDocument = { agents: [{ description: "refunds" }, { name: "billing", buget: 1 }] };
+        const document: AgentDocument = { agents: [{ skills: "Refunds" }, { name: "billing", buget: 1 }] };
 
         // when
         const actualIssues = service.validateDocument(schema, document);
