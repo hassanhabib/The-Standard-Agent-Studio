@@ -15,8 +15,8 @@ import {
 import { CapabilityService } from "../../../../src/services/foundations/capabilities/capabilityService";
 
 const randomPlacements = (): CapabilityPlacement[] => [
-    { key: "skills", title: "Skills", nature: "Data", region: "Retrieval" },
-    { key: "brain", title: "Brain", nature: "Decision", region: "Inference" }
+    { key: "skills", title: "Skills", building: "Skills Depot", nature: "Data", ring: 1 },
+    { key: "brain", title: "Brain", building: "Orchestration HQ", nature: "Identity", ring: 0 }
 ];
 
 const randomSchema = (keys: string[]): JsonSchema => ({
@@ -61,7 +61,7 @@ describe("CapabilityService validations", () => {
         // given
         const placements = [
             ...randomPlacements(),
-            { key: "retired", title: "Retired", nature: "Data", region: "Retrieval" } as CapabilityPlacement
+            { key: "retired", title: "Retired", building: "Old", nature: "Data", ring: 1 } as CapabilityPlacement
         ];
 
         const schema = randomSchema(["brain", "skills", "buget"]);
