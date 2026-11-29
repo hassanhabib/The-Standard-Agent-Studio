@@ -9,9 +9,10 @@ import { spritePlates, type SpritePlate } from "./spritePlates";
 // where a tower needs the room) and stood on their footprints by their measured plates. A building without art
 // keeps its placeholder; a building with only one state borrows it and the map lights it.
 export const paintedKeys = [
-    "allowTools", "audit", "brain", "budget", "constitution", "consumption", "contract", "gate", "judge",
-    "knowledge", "logTo", "maxTurns", "mcp", "memory", "permissions", "redact", "requireApproval", "resilience",
-    "ruleGate", "ruleJudge", "screenToolOutput", "sessions", "skills", "telemetry", "tools"
+    "agents", "allowTools", "audit", "brain", "budget", "compensateOnFailure", "constitution", "consumption", "contract",
+    "effectLedger", "gate", "judge", "knowledge", "logTo", "maxTurns", "mcp", "memory", "permissions", "redact",
+    "requireApproval", "resilience", "risk", "ruleGate", "ruleJudge", "screenToolOutput", "sessions", "skills",
+    "telemetry", "tools"
 ] as const;
 
 export const spriteFrame = { size: 512, plateWidth: 384, plateCentreY: 364 };
