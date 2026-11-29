@@ -3,7 +3,7 @@
 // Licensed under the The Standard Software License (TSSL)
 // ---------------------------------------------------------------
 import type { AgentDocument } from "../../../models/documents/agentDocument";
-import type { StudioMap } from "../../../models/studios/studioMap";
+import type { Building, CapabilityState, StudioMap } from "../../../models/studios/studioMap";
 import type { IAssessmentOrchestrationService } from "../../orchestrations/assessments/assessmentOrchestrationService";
 import type { IMapOrchestrationService } from "../../orchestrations/maps/mapOrchestrationService";
 
@@ -17,6 +17,26 @@ export class StudioCoordinationService implements IStudioCoordinationService {
         private readonly assessmentOrchestrationService: IAssessmentOrchestrationService) { }
 
     public describeMap(document: AgentDocument): StudioMap {
-        throw new Error("Not implemented");
+        const assessment = this.assessmentOrchestrationService.assessDocument(document);
+        const withIssues = <T extends CapabilityState>(state: T): T => ({
+            ...state,
+            issues: assessment.issues.filter(issue => issue.key === state.capability.key)
+        });
+
+        const buildings: Building[] = this.mapOrchestrationService
+            .retrieveAllBuildings(document)
+            .map(building => ({ ...withIssues(building), companions: building.companions.map(withIssues) }));
+
+        const hq = buildings.find(building => building.capability.key === "brain")!;
+        const seen = buildings.some(building =>
+            (building.capability.key === "telemetry" || building.capability.key === "audit") && building.present);
+
+        return {
+            hq,
+            buildings: buildings.filter(building => building !== hq),
+            issues: assessment.issues,
+            readiness: assessment.readiness,
+            fogged: !seen
+        };
     }
 }
