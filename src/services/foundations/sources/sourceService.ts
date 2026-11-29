@@ -26,6 +26,21 @@ const hostOf = (url: string): string => {
     }
 };
 
+const isRemote = (value: string): boolean => /^[a-z][a-z0-9+.-]*:\/\//i.test(value);
+
+// A remote address shown without its scheme and trailing slash: host and path are what tell
+// one depot from another.
+const addressOf = (url: string): string => {
+    try {
+        const parsed = new URL(url);
+        const path = parsed.pathname.replace(/\/+$/, "");
+
+        return parsed.host + path || url;
+    } catch {
+        return url;
+    }
+};
+
 const stringAt = (value: JsonValue | undefined, key: string): string | undefined =>
     isRecord(value) && typeof value[key] === "string" ? value[key] as string : undefined;
 
@@ -61,11 +76,12 @@ export class SourceService implements ISourceService {
             }
         }
 
-        for (const folder of listOf(document.skills)) {
+        listOf(document.skills).forEach((folder, entryIndex) => {
             if (typeof folder === "string") {
-                add("skills", folder, "skills", "Data");
+                const remote = isRemote(folder);
+                add("skills", remote ? addressOf(folder) : folder, "skills", "Data", { entryIndex, remote });
             }
-        }
+        });
 
         const knowledge = typeof document.knowledge === "string" ? document.knowledge : stringAt(document.knowledge, "path");
         if (knowledge) {
@@ -81,9 +97,9 @@ export class SourceService implements ISourceService {
             add("sessions", sessions, "sessions", "Data");
         }
 
-        for (const server of listOf(document.mcp)) {
+        listOf(document.mcp).forEach((server, entryIndex) => {
             if (typeof server === "string") {
-                add("mcp", hostOf(server), "mcp", "Direction");
+                add("mcp", hostOf(server), "mcp", "Direction", { entryIndex, remote: true });
             } else if (isRecord(server)) {
                 const url = stringAt(server, "endpointUrl") ?? stringAt(server, "relativeUrl");
                 const command = stringAt(server, "command");
@@ -91,10 +107,10 @@ export class SourceService implements ISourceService {
                 const label = url ? hostOf(url) : [command, ...args].filter(Boolean).join(" ");
 
                 if (label) {
-                    add("mcp", label, "mcp", "Direction");
+                    add("mcp", label, "mcp", "Direction", { entryIndex, remote: !!url });
                 }
             }
-        }
+        });
 
         listOf(document.agents).forEach((member, index) => {
             if (typeof member === "string") {
