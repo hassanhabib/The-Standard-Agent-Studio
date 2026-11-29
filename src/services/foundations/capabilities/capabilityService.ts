@@ -16,6 +16,17 @@ export class CapabilityService implements ICapabilityService {
         private readonly placements: CapabilityPlacement[] = capabilityPlacements) { }
 
     public retrieveAllCapabilities(): Capability[] {
-        throw new Error("Not implemented");
+        const sections = this.schemaBroker.selectAgentDocumentSchema().properties ?? {};
+
+        return this.placements.map(placement => {
+            const section = sections[placement.key];
+
+            return {
+                ...placement,
+                description: section.description ?? "",
+                schema: section,
+                example: section.examples?.[0]
+            };
+        });
     }
 }
