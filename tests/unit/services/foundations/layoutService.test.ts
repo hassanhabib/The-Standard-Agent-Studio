@@ -63,3 +63,47 @@ describe("LayoutService", () => {
         expect(actualSlots[0]).toMatchObject({ x: 0, y: 0 });
     });
 });
+
+describe("LayoutService frontier", () => {
+    const source = (id: string, nature: "Identity" | "Data" | "Decision" | "Direction") =>
+        ({ id, kind: "skills" as const, label: id, ownerKey: "skills", nature });
+
+    it("ShouldLayOutTheFrontierBeyondTheOuterRingInsideEachSourcesSector", () => {
+        // given
+        const sources = [source("a", "Data"), source("b", "Data"), source("m", "Identity"), source("d", "Direction")];
+
+        // when
+        const actual = service.layOutFrontier(sources);
+
+        // then
+        expect(actual.map(each => [each.id, each.radius, each.angle])).toEqual([
+            ["a", 800, 190],
+            ["b", 800, 230],
+            ["m", 800, 270],
+            ["d", 800, 90]
+        ]);
+
+        expect(actual[3].x).toBeCloseTo(0, 6);
+        expect(actual[3].y).toBeCloseTo(800 * 0.55, 6);
+    });
+
+    it("ShouldOpenANewRowFurtherOutWhenASectorIsFull", () => {
+        // given
+        const many = Array.from({ length: 400 }, (_, index) => source(`agent-${index}`, "Direction"));
+
+        // when
+        const actual = service.layOutFrontier(many);
+
+        // then
+        const rows = new Set(actual.map(each => each.radius));
+        expect(rows.size).toBeGreaterThan(1);
+        expect(Math.min(...rows)).toBe(800);
+
+        for (const each of actual) {
+            expect(service.retrieveSectorAt(each.angle)).toBe("Direction");
+        }
+
+        const positions = new Set(actual.map(each => `${each.radius}:${each.angle.toFixed(3)}`));
+        expect(positions.size).toBe(400);
+    });
+});

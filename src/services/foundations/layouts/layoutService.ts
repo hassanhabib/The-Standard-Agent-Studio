@@ -2,7 +2,8 @@
 // Copyright (c) Hassan Habib All rights reserved.
 // Licensed under the The Standard Software License (TSSL)
 // ---------------------------------------------------------------
-import { ringRadii, sectorArcs, type PolarSlot, type Ring, type Sector } from "../../../models/layouts/polarLayout";
+import type { PlacedSource, Source } from "../../../models/frontiers/source";
+import { frontierBand, ringRadii, sectorArcs, type PolarSlot, type Ring, type Sector } from "../../../models/layouts/polarLayout";
 
 export interface LayoutRequest {
     key: string;
@@ -14,6 +15,7 @@ export interface ILayoutService {
     projectToIso(radius: number, angleDegrees: number): { x: number; y: number };
     retrieveSectorAt(angleDegrees: number): Sector;
     layOutSlots(requests: LayoutRequest[]): PolarSlot[];
+    layOutFrontier(sources: Source[]): PlacedSource[];
 }
 
 // Geometry reaches no resource, so like ReturnService this foundation holds no broker.
@@ -53,5 +55,9 @@ export class LayoutService implements ILayoutService {
 
             return { ...request, angle, x, y };
         });
+    }
+
+    public layOutFrontier(sources: Source[]): PlacedSource[] {
+        return sources.map(source => ({ ...source, angle: 0, radius: 0, x: 0, y: 0 }));
     }
 }

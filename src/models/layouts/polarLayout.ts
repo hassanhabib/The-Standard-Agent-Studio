@@ -8,7 +8,11 @@ export type Ring = 0 | 1 | 2 | 3;
 
 // Rings are maturity, from the seed at the centre outward; sectors are the Tri-Nature, 120
 // degrees each, measured clockwise on screen from the positive x axis.
-export const ringRadii: Record<Ring, number> = { 0: 0, 1: 160, 2: 290, 3: 420 };
+export const ringRadii: Record<Ring, number> = { 0: 0, 1: 240, 2: 430, 3: 620 };
+
+// The frontier lies beyond the outer ring: sources fill it in rows, each row further out, so
+// a fleet of hundreds still has room. Models gather to the north, where the HQ looks.
+export const frontierBand = { start: 800, row: 130, spacing: 125, northArc: { start: 235, end: 305 } };
 
 export const sectorArcs: Record<Sector, { start: number; end: number }> = {
     Data: { start: 150, end: 270 },
