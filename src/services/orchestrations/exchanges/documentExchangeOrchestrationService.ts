@@ -23,18 +23,35 @@ export class DocumentExchangeOrchestrationService implements IDocumentExchangeOr
         private readonly draftService: IDraftService) { }
 
     public exportDocument(document: AgentDocument, format: ExportFormat): string {
-        throw new Error("Not implemented");
+        if (format === "json" || format === "yaml") {
+            return this.documentSerializationService.serializeDocument(document, format);
+        }
+
+        const json = this.documentSerializationService.serializeDocument(document, "json");
+
+        return this.codeService.generateCode(json, format);
     }
 
     public importDocument(text: string): AgentDocument {
-        throw new Error("Not implemented");
+        return this.documentSerializationService.deserializeDocument(text);
     }
 
     public keepDraft(document: AgentDocument): void {
-        throw new Error("Not implemented");
+        this.draftService.saveDraft(this.documentSerializationService.serializeDocument(document, "json"));
     }
 
+    // A draft that no longer reads is dropped rather than shown: the builder starts fresh.
     public retrieveDraft(): AgentDocument | null {
-        throw new Error("Not implemented");
+        const draft = this.draftService.retrieveDraft();
+
+        if (draft === null) {
+            return null;
+        }
+
+        try {
+            return this.documentSerializationService.deserializeDocument(draft);
+        } catch {
+            return null;
+        }
     }
 }
