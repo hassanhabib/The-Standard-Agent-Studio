@@ -19,6 +19,20 @@ export class AssessmentOrchestrationService implements IAssessmentOrchestrationS
         private readonly readinessService: IReadinessService) { }
 
     public assessDocument(document: AgentDocument): Assessment {
-        throw new Error("Not implemented");
+        const capabilities = this.capabilityService.retrieveAllCapabilities();
+
+        // The document schema, rebuilt from the capabilities that carry its sections, so a
+        // frontier key is validated by its own section like every other.
+        const schema = {
+            $schema: "https://json-schema.org/draft/2020-12/schema",
+            type: "object",
+            additionalProperties: false,
+            properties: Object.fromEntries(capabilities.map(capability => [capability.key, capability.schema]))
+        };
+
+        return {
+            issues: this.documentValidationService.validateDocument(schema, document),
+            readiness: this.readinessService.retrieveReadiness(document)
+        };
     }
 }
