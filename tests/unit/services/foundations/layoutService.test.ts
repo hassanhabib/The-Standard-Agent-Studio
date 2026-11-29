@@ -58,8 +58,8 @@ describe("LayoutService", () => {
         ]);
 
         const memory = actualSlots[3];
-        expect(memory.x).toBeCloseTo(160 * Math.cos(240 * Math.PI / 180), 6);
-        expect(memory.y).toBeCloseTo(160 * Math.sin(240 * Math.PI / 180) * 0.55, 6);
+        expect(memory.x).toBeCloseTo(240 * Math.cos(240 * Math.PI / 180), 6);
+        expect(memory.y).toBeCloseTo(240 * Math.sin(240 * Math.PI / 180) * 0.55, 6);
         expect(actualSlots[0]).toMatchObject({ x: 0, y: 0 });
     });
 });

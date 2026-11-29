@@ -57,7 +57,36 @@ export class LayoutService implements ILayoutService {
         });
     }
 
+    // Each sector's sources fill rows outward: a row holds as many as fit its arc at the
+    // spacing, and its sources divide the arc evenly, as the slots of a ring do.
     public layOutFrontier(sources: Source[]): PlacedSource[] {
-        return sources.map(source => ({ ...source, angle: 0, radius: 0, x: 0, y: 0 }));
+        const placed = new Map<string, PlacedSource>();
+        const groups = new Map<string, Source[]>();
+
+        for (const source of sources) {
+            const group = source.nature === "Identity" ? "North" : source.nature;
+            groups.set(group, [...(groups.get(group) ?? []), source]);
+        }
+
+        for (const [group, members] of groups) {
+            const arc = group === "North" ? frontierBand.northArc : sectorArcs[group as Sector];
+            const radians = ((arc.end - arc.start) * Math.PI) / 180;
+            let next = 0;
+
+            for (let radius = frontierBand.start; next < members.length; radius += frontierBand.row) {
+                const capacity = Math.max(1, Math.floor((radius * radians) / frontierBand.spacing));
+                const row = members.slice(next, next + capacity);
+                const step = (arc.end - arc.start) / (row.length + 1);
+
+                row.forEach((source, index) => {
+                    const angle = (arc.start + step * (index + 1)) % 360;
+                    placed.set(source.id, { ...source, angle, radius, ...this.projectToIso(radius, angle) });
+                });
+
+                next += row.length;
+            }
+        }
+
+        return sources.map(source => placed.get(source.id)!);
     }
 }
