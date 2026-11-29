@@ -5,7 +5,7 @@
 import { Application, BitmapText, Container, type FederatedPointerEvent, Graphics, Particle, ParticleContainer, Sprite, Text, TilingSprite, type Texture } from "pixi.js";
 import type { Nature } from "../../models/capabilities/nature";
 import type { PlacedSource } from "../../models/frontiers/source";
-import { frontierBand, ringRadii, sectorArcs, type Sector } from "../../models/layouts/polarLayout";
+import { homeBand, ringRadii, sectorArcs, type Sector } from "../../models/layouts/polarLayout";
 import type { Building, StudioMap } from "../../models/studios/studioMap";
 import { drawBuilding, drawHeadquarters } from "./buildingArt";
 import { natureColors } from "./palette";
@@ -161,6 +161,7 @@ export class RtsRenderer {
     private fogTarget = 0;
     private elapsed = 0;
     private extent = ringRadii[3] + 200;
+    private wall: number = homeBand.wall;
     private stats = { out: 0, in: 0, total: 0, denied: 0, recent: [] as TrafficStats["recent"], window: [] as { time: number; direction: "out" | "in" }[] };
     private statsClock = 0;
     private minimap: HTMLCanvasElement | null = null;
@@ -257,7 +258,9 @@ export class RtsRenderer {
         this.simulator.update(map);
         this.places.clear();
         this.places.set("hq", { x: 0, y: -30 });
-        this.places.set("operator", { x: 0, y: (ringRadii[3] + 260) * squash });
+        // The walls stand past whatever lives on this machine; the base grows as that does.
+        this.wall = Math.max(homeBand.wall, ...map.sources.filter(source => source.home).map(source => source.radius + homeBand.margin));
+        this.places.set("operator", { x: 0, y: (this.wall + 130) * squash });
 
         for (const building of map.buildings) {
             this.places.set(`building:${building.capability.key}`, { x: building.slot.x, y: building.slot.y - 20 });
@@ -368,7 +371,7 @@ export class RtsRenderer {
         g.clear();
         this.labels.removeChildren().forEach(child => child.destroy());
 
-        const outer = ringRadii[3] + 110;
+        const outer = this.wall;
         g.ellipse(0, 0, outer, outer * squash).fill({ color: 0x0c1118, alpha: 0.55 });
 
         for (const sector of Object.keys(sectorArcs) as Sector[]) {
@@ -413,7 +416,11 @@ export class RtsRenderer {
         const f = this.frontierGround;
         f.clear();
         f.ellipse(0, 0, this.extent, this.extent * squash).fill({ color: 0x0b1016, alpha: 0.5 });
-        f.ellipse(0, 0, frontierBand.start - 70, (frontierBand.start - 70) * squash).stroke({ width: 2, color: 0x40c4ff, alpha: 0.08 });
+        // The walls: everything inside lives on this machine; everything beyond is reached over
+        // the network.
+        g.ellipse(0, 0, this.wall, this.wall * squash).stroke({ width: 12, color: 0x05080d, alpha: 0.8 });
+        g.ellipse(0, 0, this.wall, this.wall * squash).stroke({ width: 2, color: 0xb8c7ff, alpha: 0.3 });
+        g.ellipse(0, 0, this.wall + 8, (this.wall + 8) * squash).stroke({ width: 1, color: 0x40c4ff, alpha: 0.12 });
     }
 
     private drawRoads(map: StudioMap): void {
@@ -441,7 +448,7 @@ export class RtsRenderer {
         const g = this.fog;
         g.clear();
         g.ellipse(0, 0, this.extent + 400, (this.extent + 400) * squash).fill({ color: 0x03050a });
-        g.ellipse(0, 0, ringRadii[3] + 120, (ringRadii[3] + 120) * squash).cut();
+        g.ellipse(0, 0, this.wall + 10, (this.wall + 10) * squash).cut();
     }
 
     private rebuildEntities(map: StudioMap, view: RendererView): void {

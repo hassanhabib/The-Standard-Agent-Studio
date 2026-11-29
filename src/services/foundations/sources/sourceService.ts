@@ -134,8 +134,8 @@ export class SourceService implements ISourceService {
         }
 
         if (document.telemetry === true || typeof document.telemetry === "string") {
-            // Telemetry goes to a collector: on by default it is the OpenTelemetry exporter, off the machine.
-            add("sink", document.telemetry === true ? "OpenTelemetry" : document.telemetry, "telemetry", "Decision", { remote: document.telemetry === true || isRemote(document.telemetry) });
+            // Telemetry is exported to a collector, whatever the service is called: it leaves the machine.
+            add("sink", document.telemetry === true ? "OpenTelemetry" : document.telemetry, "telemetry", "Decision", { remote: true });
         }
 
         const log = typeof document.logTo === "string" ? document.logTo : stringAt(document.logTo, "path");
