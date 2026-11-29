@@ -383,3 +383,37 @@ input[type="text"], input[type="number"], input[type="search"], select, textarea
 .command { border-top: 1px solid #1d2430; background: #0a0e13; }
 .command textarea { background: #0e1319; border-color: #232b36; font-family: var(--mono); font-size: 12px; }
 @media (prefers-reduced-motion: reduce) { .telemetry h3::before { animation: none; } }
+
+/* ---- The game layer: objectives and tier banners ---- */
+.missions { position: absolute; top: 12px; left: 12px; z-index: 3; width: 290px; border-radius: 10px; background: rgba(9, 13, 18, 0.86); border: 1px solid #263040; box-shadow: 0 10px 30px rgba(0,0,0,.5); backdrop-filter: blur(6px); overflow: hidden; }
+.missions-head { display: flex; justify-content: space-between; width: 100%; border: none; border-radius: 0; background: linear-gradient(90deg, rgba(105,240,174,.14), transparent); font-size: 11px; font-weight: 800; letter-spacing: .24em; padding: 8px 12px; }
+.missions-count { color: var(--decision); letter-spacing: .04em; }
+.missions ol { list-style: none; margin: 0; padding: 4px 10px 10px; display: flex; flex-direction: column; gap: 3px; }
+.missions li { display: flex; gap: 8px; font-size: 12px; color: #6f7a88; }
+.missions li .check { width: 12px; flex: none; text-align: center; }
+.missions li.done { color: #7d8a97; text-decoration: line-through; text-decoration-color: rgba(105,240,174,.5); }
+.missions li.done .check { color: var(--decision); text-decoration: none; }
+.missions li.current { color: #f2f6fb; font-weight: 600; }
+.missions li.current .check { color: var(--decision); animation: twinkle 1.2s ease-in-out infinite; }
+.missions li small { display: block; font-weight: 400; color: #9fb0c3; font-size: 11.5px; margin-top: 2px; }
+.missions-won { margin: 0; padding: 0 12px 10px; color: var(--decision); font-size: 12px; }
+.tier-banner { position: absolute; left: 50%; top: 34%; transform: translate(-50%, -50%); z-index: 5; pointer-events: none; display: flex; flex-direction: column; align-items: center; gap: 6px; padding: 18px 60px;
+    background: radial-gradient(60% 100% at 50% 50%, rgba(105,240,174,.22), transparent 75%); animation: banner 2.6s ease-out forwards; }
+.tier-banner::before, .tier-banner::after { content: ""; width: 420px; height: 1px; background: linear-gradient(90deg, transparent, #69f0ae, transparent); }
+.tier-banner-title { font-size: 44px; font-weight: 900; letter-spacing: .3em; color: #effff6; text-shadow: 0 0 24px rgba(105,240,174,.9), 0 0 60px rgba(64,196,255,.5); }
+.tier-banner-sub { font-size: 13px; letter-spacing: .28em; text-transform: uppercase; color: #b8c7ff; }
+@keyframes banner { 0% { opacity: 0; transform: translate(-50%, -50%) scale(1.25); filter: blur(6px); } 12% { opacity: 1; transform: translate(-50%, -50%) scale(1); filter: none; } 80% { opacity: 1; } 100% { opacity: 0; transform: translate(-50%, -58%); } }
+.placing-hint { z-index: 4; }
+@media (prefers-reduced-motion: reduce) { .tier-banner { animation: none; } .missions li.current .check { animation: none; } }
+.drawer { bottom: auto !important; max-height: calc(100% - 24px); width: min(360px, calc(100% - 24px)); }
+.hud { flex-wrap: nowrap; gap: 10px; }
+.hud-centre { gap: 8px; min-width: 0; }
+.gauge { min-width: 0; }
+.gauge:not(.traffic):not(.turns) { min-width: 170px; }
+@media (max-width: 1500px) { .hud { flex-wrap: wrap; } }
+.armory { overflow: hidden; }
+.armory > .tiers { flex: 1 1 0; min-height: 120px; overflow: auto; padding-right: 2px; scrollbar-width: thin; }
+.armory > .dossier { position: static; margin-top: 0; box-shadow: none; }
+.armory > .dossier { height: 132px; min-height: 132px; overflow: hidden; }
+.dossier:not(.on) .dossier-empty { margin: auto; }
+.gauge > span:first-child { white-space: nowrap; }

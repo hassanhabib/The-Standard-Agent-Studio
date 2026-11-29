@@ -2,7 +2,7 @@
 // Copyright (c) Hassan Habib All rights reserved.
 // Licensed under the The Standard Software License (TSSL)
 // ---------------------------------------------------------------
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { createStudioClient } from "../clients/builderClient";
 import type { AgentDocument } from "../models/documents/agentDocument";
 import type { ExportFormat } from "../services/orchestrations/exchanges/documentExchangeOrchestrationService";
@@ -15,6 +15,9 @@ import { TelemetryPanel } from "./ui/TelemetryPanel";
 import { TopHud } from "./ui/TopHud";
 import { TriadDrawer } from "./ui/TriadDrawer";
 import type { TrafficStats } from "./engine/traffic";
+import { describeMissions } from "./game/missions";
+import { isMuted, play, setMuted } from "./game/sound";
+import { MissionTracker } from "./ui/MissionTracker";
 import { agentTemplates } from "../models/templates/agentTemplates";
 
 const client = createStudioClient();
@@ -51,6 +54,59 @@ export function App() {
     const map = useMemo(() => client.studio.describeMap(document), [document]);
     const all = [map.hq, ...map.buildings];
     const selected = all.find(building => building.capability.key === selectedKey);
+    const objectives = useMemo(() => describeMissions(map), [map]);
+    const [banner, setBanner] = useState<{ title: string; sub: string; key: number } | null>(null);
+    const [muted, setMutedState] = useState(isMuted());
+    const before = useRef<{ path: string; built: Set<string>; done: Set<string>; tier?: string } | null>(null);
+
+    // The game's feedback: a sound when a building lands or is scrapped, a toast when an
+    // objective is met, and a banner when the agent reaches a new tier. A whole new document
+    // (a scenario, an opened file, another fleet member) resets the score without fanfare.
+    useEffect(() => {
+        const built = new Set([map.hq, ...map.buildings].filter(each => each.present).map(each => each.capability.key));
+        const done = new Set(objectives.filter(each => each.done).map(each => each.id));
+        const tier = map.readiness.highest;
+        const previous = before.current;
+        const pathKey = path.join("/");
+        before.current = { path: pathKey, built, done, tier };
+
+        if (!previous || previous.path !== pathKey || Math.abs(built.size - previous.built.size) > 2) {
+            return;
+        }
+
+        if ([...built].some(key => !previous.built.has(key))) {
+            play("build");
+        } else if ([...previous.built].some(key => !built.has(key))) {
+            play("scrap");
+        }
+
+        const order = ["Core", "Reliable", "Enterprise", "Critical"];
+
+        if (tier && order.indexOf(tier) > order.indexOf(previous.tier ?? "")) {
+            window.setTimeout(() => play("tier"), 250);
+            setBanner({ title: `${tier.toUpperCase()} TIER`, sub: tier === "Core" ? "The agent is alive." : "The agent has grown.", key: Date.now() });
+
+            return;
+        }
+
+        const fresh = objectives.find(each => each.done && !previous.done.has(each.id));
+
+        if (fresh) {
+            window.setTimeout(() => play("objective"), 200);
+            setNotice(`Objective complete: ${fresh.title}`);
+        }
+    }, [map, objectives, path]);
+
+    useEffect(() => {
+        if (!banner) {
+            return;
+        }
+
+        const timer = window.setTimeout(() => setBanner(null), 2600);
+
+        return () => window.clearTimeout(timer);
+    }, [banner]);
+
     const unknownKeys = map.issues.filter(issue => issue.message.includes("is not a key of the agent document"));
 
     const build = (key: string) => {
@@ -113,6 +169,8 @@ export function App() {
                 }}
                 simulate={simulate}
                 onSimulate={setSimulate}
+                muted={muted}
+                onMute={value => { setMuted(value); setMutedState(value); }}
                 traffic={traffic} />
 
             {unknownKeys.length > 0 && (
@@ -135,6 +193,7 @@ export function App() {
                         onRefusedDrop={(key, sector) => {
                             const building = all.find(each => each.capability.key === key);
                             setDragging(null);
+                            play("refused");
                             setNotice(building
                                 ? `${building.capability.building} belongs in the ${building.capability.nature === "Identity" ? "centre" : `${building.capability.nature} district`}, not ${sector === "Centre" ? "the centre" : `the ${sector} district`}.`
                                 : null);
@@ -147,6 +206,13 @@ export function App() {
                             }
                         }}
                         onTraffic={setTraffic} />
+                    <MissionTracker objectives={objectives} />
+                    {banner && (
+                        <div key={banner.key} className="tier-banner" role="status">
+                            <span className="tier-banner-title">{banner.title}</span>
+                            <span className="tier-banner-sub">{banner.sub}</span>
+                        </div>
+                    )}
                     {placingKey && (
                         <div className="placing-hint" role="status">
                             Click the glowing slot to build, or choose it again in the panel. <button type="button" onClick={() => startPlacing(null)}>Cancel</button>

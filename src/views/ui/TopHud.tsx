@@ -19,6 +19,8 @@ interface TopHudProps {
     simulate: boolean;
     onSimulate: (simulate: boolean) => void;
     traffic: TrafficStats | null;
+    muted: boolean;
+    onMute: (muted: boolean) => void;
 }
 
 function numberAt(value: unknown, key: string): number | undefined {
@@ -31,7 +33,7 @@ function numberAt(value: unknown, key: string): number | undefined {
     return undefined;
 }
 
-export function TopHud({ document, map, crumbs, onCrumb, onOpen, onExport, onReset, scenarios, onScenario, simulate, onSimulate, traffic }: TopHudProps) {
+export function TopHud({ document, map, crumbs, onCrumb, onOpen, onExport, onReset, scenarios, onScenario, simulate, onSimulate, traffic, muted, onMute }: TopHudProps) {
     const tier = map.readiness.highest;
     const maxCost = numberAt(document.budget, "maxCostUsd");
     const maxTurns = typeof document.maxTurns === "number" ? document.maxTurns : undefined;
@@ -75,6 +77,7 @@ export function TopHud({ document, map, crumbs, onCrumb, onOpen, onExport, onRes
                 <label className="toggle" title="Plays turns the way the loop plays them, until the Studio host streams real runs.">
                     <input type="checkbox" checked={simulate} onChange={event => onSimulate(event.target.checked)} /> Traffic
                 </label>
+                <button type="button" className="icon" aria-pressed={!muted} title={muted ? "Sound is off" : "Sound is on"} onClick={() => onMute(!muted)}>{muted ? "🔇" : "🔊"}</button>
                 <select aria-label="Load a scenario" value="" onChange={event => event.target.value && onScenario(event.target.value)}>
                     <option value="">Scenarios…</option>
                     {scenarios.map(name => <option key={name} value={name}>{name}</option>)}
