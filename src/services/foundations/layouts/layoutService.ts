@@ -64,22 +64,24 @@ export class LayoutService implements ILayoutService {
         const groups = new Map<string, Source[]>();
 
         for (const source of sources) {
-            const group = source.nature === "Identity" ? "North" : source.nature;
+            const group = source.kind === "agent" ? "Fleet" : source.nature === "Identity" ? "North" : source.nature;
             groups.set(group, [...(groups.get(group) ?? []), source]);
         }
 
         for (const [group, members] of groups) {
-            const arc = group === "North" ? frontierBand.northArc : sectorArcs[group as Sector];
+            const arc = group === "Fleet" ? frontierBand.fleetArc : group === "North" ? frontierBand.northArc : sectorArcs[group as Sector];
+            const first = group === "Fleet" ? frontierBand.fleetStart : frontierBand.start;
             const radians = ((arc.end - arc.start) * Math.PI) / 180;
             let next = 0;
 
-            for (let radius = frontierBand.start; next < members.length; radius += frontierBand.row) {
+            for (let radius = first; next < members.length; radius += frontierBand.row) {
                 const capacity = Math.max(1, Math.floor((radius * radians) / frontierBand.spacing));
                 const row = members.slice(next, next + capacity);
-                const step = (arc.end - arc.start) / (row.length + 1);
+                const full = arc.end - arc.start >= 360;
+                const step = (arc.end - arc.start) / (full ? row.length : row.length + 1);
 
                 row.forEach((source, index) => {
-                    const angle = (arc.start + step * (index + 1)) % 360;
+                    const angle = (arc.start + step * (full ? index + 0.5 : index + 1)) % 360;
                     placed.set(source.id, { ...source, angle, radius, ...this.projectToIso(radius, angle) });
                 });
 

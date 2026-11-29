@@ -11,8 +11,9 @@ export type Ring = 0 | 1 | 2 | 3;
 export const ringRadii: Record<Ring, number> = { 0: 0, 1: 240, 2: 430, 3: 620 };
 
 // The frontier lies beyond the outer ring: sources fill it in rows, each row further out, so
-// a fleet of hundreds still has room. Models gather to the north, where the HQ looks.
-export const frontierBand = { start: 800, row: 130, spacing: 125, northArc: { start: 235, end: 305 } };
+// a fleet of hundreds still has room. Models gather to the north, where the HQ looks, and the
+// fleet's allied agents encircle everything, beyond every sector.
+export const frontierBand = { start: 800, row: 130, spacing: 125, northArc: { start: 235, end: 305 }, fleetStart: 1120, fleetArc: { start: 0, end: 360 } };
 
 export const sectorArcs: Record<Sector, { start: number; end: number }> = {
     Data: { start: 150, end: 270 },
