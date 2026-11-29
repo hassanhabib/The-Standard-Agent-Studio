@@ -1,0 +1,52 @@
+name: Desktop App
+
+# The desktop app for Windows, macOS and Linux: the same bundle as the web, in Electron.
+# Installers are attached to the run; a tag (v*) also attaches them to its release.
+on:
+  push:
+    tags: [ "v*" ]
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  package:
+    strategy:
+      matrix:
+        os: [ windows-latest, macos-latest, ubuntu-latest ]
+
+    runs-on: ${{ matrix.os }}
+
+    steps:
+    - name: Pulling Code
+      uses: actions/checkout@v4
+
+    - name: Installing Node
+      uses: actions/setup-node@v4
+      with:
+        node-version: 22
+        cache: npm
+
+    - name: Installing Packages
+      run: npm ci
+
+    - name: Packaging
+      run: npm run desktop:package
+
+    - name: Uploading Installers
+      uses: actions/upload-artifact@v4
+      with:
+        name: standard-agent-visual-builder-${{ matrix.os }}
+        path: |
+          release/*.exe
+          release/*.dmg
+          release/*.AppImage
+        if-no-files-found: error
+
+    - name: Attaching To The Release
+      if: startsWith(github.ref, 'refs/tags/v')
+      shell: bash
+      env:
+        GH_TOKEN: ${{ github.token }}
+      run: gh release upload "$GITHUB_REF_NAME" release/*.exe release/*.dmg release/*.AppImage --clobber || gh release create "$GITHUB_REF_NAME" release/*.exe release/*.dmg release/*.AppImage --generate-notes

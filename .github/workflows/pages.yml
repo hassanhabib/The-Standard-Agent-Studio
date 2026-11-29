@@ -1,0 +1,55 @@
+name: Web App
+
+# The web app, served by GitHub Pages from main.
+on:
+  push:
+    branches: [ main ]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  pages: write
+  id-token: write
+
+concurrency:
+  group: pages
+  cancel-in-progress: true
+
+jobs:
+  deploy:
+    runs-on: ubuntu-latest
+
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+
+    env:
+      ELECTRON_SKIP_BINARY_DOWNLOAD: 1
+
+    steps:
+    - name: Pulling Code
+      uses: actions/checkout@v4
+
+    - name: Installing Node
+      uses: actions/setup-node@v4
+      with:
+        node-version: 22
+        cache: npm
+
+    - name: Installing Packages
+      run: npm ci
+
+    - name: Building
+      run: npm run build
+
+    - name: Configuring Pages
+      uses: actions/configure-pages@v5
+
+    - name: Uploading The Site
+      uses: actions/upload-pages-artifact@v3
+      with:
+        path: dist
+
+    - name: Deploying
+      id: deployment
+      uses: actions/deploy-pages@v4

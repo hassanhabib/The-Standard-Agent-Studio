@@ -1,0 +1,35 @@
+name: Visual Builder Build
+
+on:
+  push:
+    branches: [ main ]
+  pull_request:
+    branches: [ main ]
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+
+    # The web build needs no Electron binary; the desktop workflow fetches it.
+    env:
+      ELECTRON_SKIP_BINARY_DOWNLOAD: 1
+
+    steps:
+    - name: Pulling Code
+      uses: actions/checkout@v4
+
+    - name: Installing Node
+      uses: actions/setup-node@v4
+      with:
+        node-version: 22
+        cache: npm
+
+    - name: Installing Packages
+      run: npm ci
+
+    - name: Running Tests
+      run: npm test
+
+    # Type-checks, then builds the one bundle the web and the desktop both serve.
+    - name: Building
+      run: npm run build

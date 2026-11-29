@@ -1,0 +1,43 @@
+name: Agent Document Schema Drift
+
+# The builder draws every capability from the agent document's schema. This keeps the vendored
+# copy honest against the reference implementation, on every change and every week, so a key
+# the framework adds shows up here as a failing check rather than as a missing capability.
+on:
+  push:
+    branches: [ main ]
+  pull_request:
+    branches: [ main ]
+  schedule:
+    - cron: "0 6 * * 1"
+  workflow_dispatch:
+
+jobs:
+  drift:
+    runs-on: ubuntu-latest
+
+    steps:
+    - name: Pulling Code
+      uses: actions/checkout@v4
+
+    - name: Pulling The Reference Implementation
+      uses: actions/checkout@v4
+      with:
+        repository: hassanhabib/The-Standard-Agent
+        path: reference
+
+    - name: Installing .NET
+      uses: actions/setup-dotnet@v4
+      with:
+        global-json-file: reference/global.json
+
+    - name: Installing Node
+      uses: actions/setup-node@v4
+      with:
+        node-version: 22
+
+    - name: Emitting The Schema
+      run: dotnet run --project reference/Standard.Agents.Host --framework net10.0 -- --schema > emitted-schema.json
+
+    - name: Comparing The Schema
+      run: node scripts/compare-schema.mjs emitted-schema.json
