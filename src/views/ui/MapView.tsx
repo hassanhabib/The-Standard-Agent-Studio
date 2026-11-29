@@ -2,7 +2,8 @@
 // Copyright (c) Hassan Habib All rights reserved.
 // Licensed under the The Standard Software License (TSSL)
 // ---------------------------------------------------------------
-import { useEffect, useMemo, useRef, type DragEvent, type MouseEvent } from "react";
+import { useEffect, useMemo, useRef, type MouseEvent } from "react";
+import { onCarry } from "../state/carry";
 import type { Sector } from "../../models/layouts/polarLayout";
 import type { StudioMap } from "../../models/studios/studioMap";
 import { play } from "../game/sound";
@@ -46,7 +47,7 @@ function arrange(map: StudioMap, layout: Record<string, { x: number; y: number }
 }
 
 export function MapView(props: MapViewProps) {
-    const { selectedKey, placingKey, draggingKey, simulate, selectedSource, layout } = props;
+    const { selectedKey, placingKey, simulate, selectedSource, layout } = props;
     const map = useMemo(() => arrange(props.map, layout), [props.map, layout]);
     const host = useRef<HTMLDivElement>(null);
     const minimap = useRef<HTMLCanvasElement>(null);
@@ -87,22 +88,32 @@ export function MapView(props: MapViewProps) {
         renderer.current?.render(map, { selectedKey, placingKey, selectedSource, simulate });
     }, [map, selectedKey, placingKey, selectedSource, simulate]);
 
-    const natureOf = (key: string) =>
-        key === "brain" ? "Centre" : map.buildings.find(building => building.capability.key === key)?.capability.nature;
+    // The carried building: a ghost while it is over the map, a build or a refusal where it lands.
+    useEffect(() => onCarry(({ key, clientX, clientY, phase }) => {
+        const current = latest.current.map;
+        const element = host.current;
+        const rect = element?.getBoundingClientRect();
+        const inside = !!rect && clientX >= rect.left && clientX <= rect.right && clientY >= rect.top && clientY <= rect.bottom
+            && document.elementFromPoint(clientX, clientY)?.closest(".map") != null;
+        const natureOf = (each: string) =>
+            each === "brain" ? "Centre" : current.buildings.find(building => building.capability.key === each)?.capability.nature;
+        const fits = (sector: Sector | "Centre") => {
+            const nature = natureOf(key);
 
-    const fits = (key: string, sector: Sector | "Centre") => {
-        const nature = natureOf(key);
+            return nature === "Centre" ? sector === "Centre" : nature === sector;
+        };
 
-        return nature === "Centre" ? sector === "Centre" : nature === sector;
-    };
+        if (phase === "move") {
+            if (!inside) {
+                renderer.current?.hideGhost();
+                snapped.current = false;
 
-    const onDragOver = (event: DragEvent) => {
-        event.preventDefault();
+                return;
+            }
 
-        if (draggingKey) {
-            renderer.current?.showGhost(draggingKey, event.clientX, event.clientY, sector => {
+            renderer.current?.showGhost(key, clientX, clientY, sector => {
                 lastSector.current = sector;
-                const ok = fits(draggingKey, sector);
+                const ok = fits(sector);
 
                 if (ok && !snapped.current) {
                     play("snap");
@@ -112,25 +123,21 @@ export function MapView(props: MapViewProps) {
 
                 return ok;
             });
-        }
-    };
 
-    const onDrop = (event: DragEvent) => {
-        event.preventDefault();
-        const key = event.dataTransfer.getData("text/x-capability") || draggingKey;
-        renderer.current?.hideGhost();
-        snapped.current = false;
-
-        if (!key) {
             return;
         }
 
-        if (fits(key, lastSector.current)) {
-            props.onDropBuilding(key);
-        } else {
-            props.onRefusedDrop(key, lastSector.current);
+        renderer.current?.hideGhost();
+        snapped.current = false;
+
+        if (phase === "drop" && inside) {
+            if (fits(lastSector.current)) {
+                handlers.current.onDropBuilding(key);
+            } else {
+                handlers.current.onRefusedDrop(key, lastSector.current);
+            }
         }
-    };
+    }), []);
 
     const onMinimap = (event: MouseEvent<HTMLCanvasElement>) => {
         const canvas = minimap.current;
@@ -146,10 +153,7 @@ export function MapView(props: MapViewProps) {
                 ref={host}
                 className="map"
                 role="application"
-                aria-label="Agent map. Drag to pan, scroll to zoom, arrow keys or W A S D to move, Home to recentre."
-                onDragOver={onDragOver}
-                onDragLeave={() => { renderer.current?.hideGhost(); snapped.current = false; }}
-                onDrop={onDrop} />
+                aria-label="Agent map. Drag to pan, scroll to zoom, arrow keys or W A S D to move, Home to recentre." />
             <canvas ref={minimap} className="minimap" width={360} height={220} onMouseDown={onMinimap} aria-label="Minimap" />
         </>
     );

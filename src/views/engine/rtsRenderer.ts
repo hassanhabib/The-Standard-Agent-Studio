@@ -286,7 +286,10 @@ export class RtsRenderer {
         const radius = Math.hypot(world.x, world.y / squash);
         const angle = (Math.atan2(world.y / squash, world.x) * 180) / Math.PI;
         const building = key === "brain" ? map.hq : map.buildings.find(each => each.capability.key === key);
-        const target = key === "brain" ? { x: 0, y: 0 } : building?.slot;
+        // Another copy of a building that already stands (a second depot) is placed where the
+        // cursor is, in its district; only a first one is pulled onto its slot.
+        const another = !!building?.present && key !== "brain";
+        const target = key === "brain" ? { x: 0, y: 0 } : another ? world : building?.slot;
 
         if (!building || !target) {
             return;
@@ -295,7 +298,7 @@ export class RtsRenderer {
         // Forgiving placement: anywhere near the slot snaps to it, the way a good RTS pulls a
         // building onto the grid; otherwise the district under the cursor decides.
         const size = key === "brain" ? hqFootprint : footprint;
-        const near = Math.hypot(world.x - target.x, (world.y - target.y) / squash) < size * 1.15;
+        const near = !another && Math.hypot(world.x - target.x, (world.y - target.y) / squash) < size * 1.15;
         const home: Sector | "Centre" = key === "brain" ? "Centre" : building.capability.nature as Sector;
         const sector: Sector | "Centre" = near ? home : radius < ringRadii[1] * 0.8 ? "Centre" : this.sectorAt(angle);
         const ok = valid(sector);

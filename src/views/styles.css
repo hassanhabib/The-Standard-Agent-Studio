@@ -475,7 +475,7 @@ input[type="text"], input[type="number"], input[type="search"], select, textarea
     font-style: normal;
 }
 
-.unit.online[draggable="true"] { cursor: grab; }
+
 
 /* The order for one more depot. */
 .depot-veil {
@@ -619,3 +619,9 @@ input[type="text"], input[type="number"], input[type="search"], select, textarea
 }
 
 .notice { z-index: 60; }
+
+/* Portraits are carried with the pointer: no text selection, no touch scrolling mid-carry. */
+.unit, .ignite { user-select: none; -webkit-user-select: none; touch-action: none; }
+.unit:not(.online), .unit.online.repeatable, .ignite { cursor: grab; }
+.unit.online:not(.repeatable) { cursor: pointer; }
+.unit.repeatable.online::after { display: none; }

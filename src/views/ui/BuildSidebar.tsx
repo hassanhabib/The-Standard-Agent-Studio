@@ -2,7 +2,8 @@
 // Copyright (c) Hassan Habib All rights reserved.
 // Licensed under the The Standard Software License (TSSL)
 // ---------------------------------------------------------------
-import { useEffect, useMemo, useRef, useState, type CSSProperties, type DragEvent } from "react";
+import { useEffect, useMemo, useRef, useState, type CSSProperties, type PointerEvent as ReactPointerEvent } from "react";
+import { carry } from "../state/carry";
 import type { Nature } from "../../models/capabilities/nature";
 import type { Building, StudioMap } from "../../models/studios/studioMap";
 import { paintedKeys } from "../engine/spriteAtlas";
@@ -37,9 +38,6 @@ const repeatable = new Set(["skills", "mcp"]);
 const art = (key: string, state: "active" | "dormant") =>
     painted.has(key) ? `${import.meta.env.BASE_URL}art/buildings/${key}-${state}.webp` : null;
 
-// The browser's own drag picture is a faded screenshot; the Studio carries its own instead.
-const blank = typeof Image === "undefined" ? null : Object.assign(new Image(), { src: "data:image/gif;base64,R0lGODlhAQABAIAAAAAAAP///yH5BAEAAAAALAAAAAABAAEAAAIBRAA7" });
-
 const natureVar: Record<Nature, string> = { Data: "var(--data)", Decision: "var(--decision)", Direction: "var(--direction)", Identity: "#fff3e0" };
 
 // The command card: the base's buildings as portraits, by district and tier, the way an RTS
@@ -51,35 +49,75 @@ export function BuildSidebar({ map, placingKey, onChoose, onSelect, onDragging }
     const carried = useRef<HTMLDivElement | null>(null);
     const [carrying, setCarrying] = useState<Building | null>(null);
 
-    // While a building is carried over the panel, a portrait rides the cursor; over the map the
-    // map draws its own ghost, so the portrait steps aside.
-    useEffect(() => {
-        if (!carrying) {
-            return;
-        }
+    const press = useRef<{ building: Building; x: number; y: number; started: boolean } | null>(null);
+    const last = useRef({ x: -200, y: -200, overMap: false });
+    const dragging = useRef(onDragging);
+    dragging.current = onDragging;
 
-        const follow = (event: globalThis.DragEvent) => {
+    // Carrying is done with plain pointer events, so it works the same in every browser, inside
+    // an embedded page and on touch: press a portrait, move a few pixels, and it lifts off.
+    useEffect(() => {
+        const place = () => {
             const element = carried.current;
 
-            if (!element) {
+            if (element) {
+                const { x, y, overMap } = last.current;
+                element.style.transform = `translate(${x - 48}px, ${y - 64}px) scale(${overMap ? 0.4 : 1})`;
+                element.style.opacity = overMap ? "0" : "1";
+            }
+        };
+
+        const move = (event: PointerEvent) => {
+            const held = press.current;
+
+            if (!held) {
                 return;
             }
 
-            const overMap = (event.target as Element | null)?.closest?.(".map, .minimap") != null;
-            element.style.transform = `translate(${event.clientX - 48}px, ${event.clientY - 64}px) scale(${overMap ? 0.4 : 1})`;
-            element.style.opacity = overMap ? "0" : "1";
+            if (!held.started && Math.hypot(event.clientX - held.x, event.clientY - held.y) > 6) {
+                held.started = true;
+                setCarrying(held.building);
+                play("lift");
+                dragging.current(held.building.capability.key);
+            }
+
+            if (held.started) {
+                const overMap = document.elementFromPoint(event.clientX, event.clientY)?.closest(".map") != null;
+                last.current = { x: event.clientX, y: event.clientY, overMap };
+                place();
+                carry({ key: held.building.capability.key, clientX: event.clientX, clientY: event.clientY, phase: "move" });
+            }
         };
 
-        const finish = () => setCarrying(null);
-        document.addEventListener("dragover", follow);
-        document.addEventListener("dragend", finish);
-        document.addEventListener("drop", finish);
+        const end = (event: PointerEvent, phase: "drop" | "cancel") => {
+            const held = press.current;
+            press.current = null;
+
+            if (held?.started) {
+                carry({ key: held.building.capability.key, clientX: event.clientX, clientY: event.clientY, phase });
+                setCarrying(null);
+                dragging.current(null);
+            }
+        };
+
+        const up = (event: PointerEvent) => end(event, "drop");
+        const cancel = (event: PointerEvent) => end(event, "cancel");
+        window.addEventListener("pointermove", move);
+        window.addEventListener("pointerup", up);
+        window.addEventListener("pointercancel", cancel);
 
         return () => {
-            document.removeEventListener("dragover", follow);
-            document.removeEventListener("dragend", finish);
-            document.removeEventListener("drop", finish);
+            window.removeEventListener("pointermove", move);
+            window.removeEventListener("pointerup", up);
+            window.removeEventListener("pointercancel", cancel);
         };
+    }, []);
+
+    useEffect(() => {
+        if (carrying && carried.current) {
+            const { x, y } = last.current;
+            carried.current.style.transform = `translate(${x - 48}px, ${y - 64}px)`;
+        }
     }, [carrying]);
 
     const next = map.readiness.profiles.find(profile => !profile.reached);
@@ -93,18 +131,13 @@ export function BuildSidebar({ map, placingKey, onChoose, onSelect, onDragging }
         return [nature, { built: members.filter(building => building.present).length, total: members.length }];
     })), [map.buildings]) as Record<District, { built: number; total: number }>;
 
-    const startDrag = (event: DragEvent, building: Building) => {
-        const key = building.capability.key;
-        event.dataTransfer.setData("text/x-capability", key);
-        event.dataTransfer.effectAllowed = "copy";
-
-        if (blank) {
-            event.dataTransfer.setDragImage(blank, 0, 0);
+    const lift = (event: ReactPointerEvent, building: Building) => {
+        if (event.button !== 0) {
+            return;
         }
 
-        setCarrying(building);
-        play("lift");
-        onDragging(key);
+        press.current = { building, x: event.clientX, y: event.clientY, started: false };
+        last.current = { x: event.clientX, y: event.clientY, overMap: false };
     };
 
     const tile = (building: Building) => {
@@ -120,16 +153,15 @@ export function BuildSidebar({ map, placingKey, onChoose, onSelect, onDragging }
             <button
                 key={key}
                 type="button"
-                draggable={!built || many}
-                className={"unit" + (built ? " online" : "") + (placingKey === key ? " placing" : "") + (objective ? " objective" : "") + (building.capability.inferred ? " frontier" : "")}
+                draggable={false}
+                className={"unit" + (built ? " online" : "") + (many ? " repeatable" : "") + (placingKey === key ? " placing" : "") + (objective ? " objective" : "") + (building.capability.inferred ? " frontier" : "")}
                 style={{ "--tone": natureVar[nature] } as CSSProperties}
                 title={built && many ? "Drag again to add another depot" : undefined}
                 aria-label={`${building.capability.building}${built ? (many ? `, ${depots} online, drag to add another` : ", online") : ", drag onto the map to build"}`}
                 onMouseEnter={() => setHovered(key)}
                 onMouseLeave={() => setHovered(current => (current === key ? null : current))}
                 onFocus={() => setHovered(key)}
-                onDragStart={event => startDrag(event, building)}
-                onDragEnd={() => onDragging(null)}
+                onPointerDown={event => { if (!built || many) { lift(event, building); } }}
                 onClick={() => (built ? onSelect(key) : onChoose(key))}>
                 <span className="unit-frame">
                     {portrait
@@ -158,11 +190,10 @@ export function BuildSidebar({ map, placingKey, onChoose, onSelect, onDragging }
                 ? (
                     <button
                         type="button"
-                        draggable
+                        draggable={false}
                         className={"ignite" + (placingKey === "brain" ? " placing" : "")}
                         onClick={() => onChoose("brain")}
-                        onDragStart={event => startDrag(event, map.hq)}
-                        onDragEnd={() => onDragging(null)}
+                        onPointerDown={event => lift(event, map.hq)}
                         onMouseEnter={() => setHovered("brain")}
                         onMouseLeave={() => setHovered(null)}>
                         <img src={art("brain", "active")!} alt="" draggable={false} />
