@@ -106,4 +106,18 @@ describe("LayoutService frontier", () => {
         const positions = new Set(actual.map(each => `${each.radius}:${each.angle.toFixed(3)}`));
         expect(positions.size).toBe(400);
     });
+
+    it("ShouldEncircleTheBaseWithTheFleetBeyondEverySector", () => {
+        // given
+        const allies = Array.from({ length: 24 }, (_, index) =>
+            ({ id: `agent:${index}`, kind: "agent" as const, label: `${index}`, ownerKey: "agents", nature: "Direction" as const }));
+
+        // when
+        const actual = service.layOutFrontier([source("a", "Data"), ...allies]);
+
+        // then
+        const fleet = actual.filter(each => each.kind === "agent");
+        expect(Math.min(...fleet.map(each => each.radius))).toBeGreaterThan(actual[0].radius);
+        expect(new Set(fleet.map(each => service.retrieveSectorAt(each.angle)))).toEqual(new Set(["Data", "Decision", "Direction"]));
+    });
 });
