@@ -3,7 +3,7 @@
 // Licensed under the The Standard Software License (TSSL)
 // ---------------------------------------------------------------
 import type { PlacedSource, Source } from "../../../models/frontiers/source";
-import { frontierBand, ringRadii, sectorArcs, type PolarSlot, type Ring, type Sector } from "../../../models/layouts/polarLayout";
+import { frontierBand, homeBand, ringRadii, sectorArcs, type PolarSlot, type Ring, type Sector } from "../../../models/layouts/polarLayout";
 
 export interface LayoutRequest {
     key: string;
@@ -62,38 +62,55 @@ export class LayoutService implements ILayoutService {
     // spacing, and its sources divide the arc evenly, as the slots of a ring do.
     public layOutFrontier(sources: Source[]): PlacedSource[] {
         const placed = new Map<string, PlacedSource>();
-        const groups = new Map<string, Source[]>();
+        const isHome = (source: Source) => source.remote === false && source.kind !== "agent";
+        const groupOf = (source: Source) => source.kind === "agent" ? "Fleet" : source.nature === "Identity" ? "North" : source.nature;
+        const arcOf = (group: string) => group === "Fleet" ? frontierBand.fleetArc : group === "North" ? frontierBand.northArc : sectorArcs[group as Sector];
 
-        for (const source of sources) {
-            const group = source.kind === "agent" ? "Fleet" : source.nature === "Identity" ? "North" : source.nature;
-            groups.set(group, [...(groups.get(group) ?? []), source]);
-        }
-
-        for (const [group, members] of groups) {
-            const arc = group === "Fleet" ? frontierBand.fleetArc : group === "North" ? frontierBand.northArc : sectorArcs[group as Sector];
-            const first = group === "Fleet" ? frontierBand.fleetStart : frontierBand.start;
+        const rowOut = (members: Source[], group: string, first: number, row: number, spacing: number, home: boolean) => {
+            const arc = arcOf(group);
             const radians = ((arc.end - arc.start) * Math.PI) / 180;
+            const full = arc.end - arc.start >= 360;
             let next = 0;
 
-            for (let radius = first; next < members.length; radius += frontierBand.row) {
-                const capacity = Math.max(1, Math.floor((radius * radians) / frontierBand.spacing));
-                const row = members.slice(next, next + capacity);
-                const full = arc.end - arc.start >= 360;
-                const step = (arc.end - arc.start) / (full ? row.length : row.length + 1);
+            for (let radius = first; next < members.length; radius += row) {
+                const capacity = Math.max(1, Math.floor((radius * radians) / spacing));
+                const slice = members.slice(next, next + capacity);
+                const step = (arc.end - arc.start) / (full ? slice.length : slice.length + 1);
 
-                row.forEach((source, index) => {
+                slice.forEach((source, index) => {
                     const angle = (arc.start + step * (full ? index + 0.5 : index + 1)) % 360;
-                    placed.set(source.id, { ...source, angle, radius, ...this.projectToIso(radius, angle) });
+                    placed.set(source.id, { ...source, home, angle, radius, ...this.projectToIso(radius, angle) });
                 });
 
-                next += row.length;
+                next += slice.length;
             }
+        };
+
+        const groups = (members: Source[]) => {
+            const result = new Map<string, Source[]>();
+            members.forEach(source => result.set(groupOf(source), [...(result.get(groupOf(source)) ?? []), source]));
+
+            return result;
+        };
+
+        for (const [group, members] of groups(sources.filter(isHome))) {
+            rowOut(members, group, homeBand.start, homeBand.row, homeBand.spacing, true);
+        }
+
+        const wall = this.measureWall([...placed.values()]);
+        const frontier = frontierBand.start + (wall - homeBand.wall);
+        const fleet = frontierBand.fleetStart + (wall - homeBand.wall);
+
+        for (const [group, members] of groups(sources.filter(source => !isHome(source)))) {
+            rowOut(members, group, group === "Fleet" ? fleet : frontier, frontierBand.row, frontierBand.spacing, false);
         }
 
         return sources.map(source => placed.get(source.id)!);
     }
 
     public measureWall(sources: PlacedSource[]): number {
-        throw new Error("Not implemented");
+        const home = sources.filter(source => source.home).map(source => source.radius);
+
+        return Math.max(homeBand.wall, ...home.map(radius => radius + homeBand.margin));
     }
 }

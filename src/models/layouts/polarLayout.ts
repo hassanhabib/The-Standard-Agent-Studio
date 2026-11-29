@@ -15,6 +15,10 @@ export const ringRadii: Record<Ring, number> = { 0: 0, 1: 240, 2: 430, 3: 620 };
 // fleet's allied agents encircle everything, beyond every sector.
 export const frontierBand = { start: 800, row: 130, spacing: 125, northArc: { start: 235, end: 305 }, fleetStart: 1120, fleetArc: { start: 0, end: 360 } };
 
+// Inside the walls, beyond the outer ring: where what lives on this machine stands. The walls
+// sit past the last home row, and the frontier and the fleet keep their distance beyond them.
+export const homeBand = { start: 720, row: 100, spacing: 105, margin: 90, wall: 730 };
+
 export const sectorArcs: Record<Sector, { start: number; end: number }> = {
     Data: { start: 150, end: 270 },
     Decision: { start: 270, end: 390 },

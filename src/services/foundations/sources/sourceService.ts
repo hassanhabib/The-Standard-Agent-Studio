@@ -41,6 +41,15 @@ const addressOf = (url: string): string => {
     }
 };
 
+// A model served from this machine (an Ollama on localhost) is home; any other host is remote.
+const isLocalHost = (url: string): boolean => {
+    try {
+        return ["localhost", "127.0.0.1", "[::1]", "::1", "0.0.0.0"].includes(new URL(url).hostname);
+    } catch {
+        return false;
+    }
+};
+
 const stringAt = (value: JsonValue | undefined, key: string): string | undefined =>
     isRecord(value) && typeof value[key] === "string" ? value[key] as string : undefined;
 
@@ -72,7 +81,7 @@ export class SourceService implements ISourceService {
             const url = stringAt(value, "apiUrl");
 
             if (model || url) {
-                add("model", [model, url ? hostOf(url) : undefined].filter(Boolean).join(" · "), key, "Identity");
+                add("model", [model, url ? hostOf(url) : undefined].filter(Boolean).join(" · "), key, "Identity", { remote: !!url && !isLocalHost(url) });
             }
         }
 
@@ -85,16 +94,16 @@ export class SourceService implements ISourceService {
 
         const knowledge = typeof document.knowledge === "string" ? document.knowledge : stringAt(document.knowledge, "path");
         if (knowledge) {
-            add("knowledge", knowledge, "knowledge", "Data");
+            add("knowledge", knowledge, "knowledge", "Data", { remote: isRemote(knowledge) });
         }
 
         if (typeof document.memory === "string") {
-            add("memory", document.memory, "memory", "Data");
+            add("memory", document.memory, "memory", "Data", { remote: isRemote(document.memory) });
         }
 
         const sessions = typeof document.sessions === "string" ? document.sessions : stringAt(document.sessions, "path");
         if (sessions) {
-            add("sessions", sessions, "sessions", "Data");
+            add("sessions", sessions, "sessions", "Data", { remote: isRemote(sessions) });
         }
 
         listOf(document.mcp).forEach((server, entryIndex) => {
@@ -121,16 +130,17 @@ export class SourceService implements ISourceService {
         });
 
         if (typeof document.audit === "string") {
-            add("sink", document.audit, "audit", "Decision");
+            add("sink", document.audit, "audit", "Decision", { remote: isRemote(document.audit) });
         }
 
         if (document.telemetry === true || typeof document.telemetry === "string") {
-            add("sink", document.telemetry === true ? "OpenTelemetry" : document.telemetry, "telemetry", "Decision");
+            // Telemetry goes to a collector: on by default it is the OpenTelemetry exporter, off the machine.
+            add("sink", document.telemetry === true ? "OpenTelemetry" : document.telemetry, "telemetry", "Decision", { remote: document.telemetry === true || isRemote(document.telemetry) });
         }
 
         const log = typeof document.logTo === "string" ? document.logTo : stringAt(document.logTo, "path");
         if (log) {
-            add("sink", log, "logTo", "Decision");
+            add("sink", log, "logTo", "Decision", { remote: isRemote(log) });
         }
 
         return sources;
