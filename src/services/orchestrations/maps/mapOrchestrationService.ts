@@ -3,7 +3,8 @@
 // Licensed under the The Standard Software License (TSSL)
 // ---------------------------------------------------------------
 import type { AgentDocument } from "../../../models/documents/agentDocument";
-import type { Building } from "../../../models/studios/studioMap";
+import type { Capability } from "../../../models/capabilities/capability";
+import type { Building, CapabilityState } from "../../../models/studios/studioMap";
 import type { ICapabilityService } from "../../foundations/capabilities/capabilityService";
 import type { ILayoutService } from "../../foundations/layouts/layoutService";
 
@@ -17,6 +18,31 @@ export class MapOrchestrationService implements IMapOrchestrationService {
         private readonly layoutService: ILayoutService) { }
 
     public retrieveAllBuildings(document: AgentDocument): Building[] {
-        throw new Error("Not implemented");
+        const capabilities = this.capabilityService.retrieveAllCapabilities();
+        const standing = capabilities.filter(capability => !capability.companionOf);
+
+        const slots = this.layoutService.layOutSlots(standing.map(capability => (
+            capability.nature === "Identity"
+                ? { key: capability.key, ring: 0 as const }
+                : { key: capability.key, ring: capability.ring, sector: capability.nature })));
+
+        const stateOf = (capability: Capability): CapabilityState => {
+            const value = document[capability.key];
+
+            return {
+                capability,
+                present: value !== undefined,
+                ...(value !== undefined ? { value } : {}),
+                issues: []
+            };
+        };
+
+        return standing.map((capability, index) => ({
+            ...stateOf(capability),
+            slot: slots[index],
+            companions: capabilities
+                .filter(companion => companion.companionOf === capability.key)
+                .map(stateOf)
+        }));
     }
 }
