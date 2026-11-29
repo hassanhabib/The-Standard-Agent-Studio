@@ -16,6 +16,7 @@ export interface ILayoutService {
     retrieveSectorAt(angleDegrees: number): Sector;
     layOutSlots(requests: LayoutRequest[]): PolarSlot[];
     layOutFrontier(sources: Source[]): PlacedSource[];
+    measureWall(sources: PlacedSource[]): number;
 }
 
 // Geometry reaches no resource, so like ReturnService this foundation holds no broker.
@@ -90,5 +91,9 @@ export class LayoutService implements ILayoutService {
         }
 
         return sources.map(source => placed.get(source.id)!);
+    }
+
+    public measureWall(sources: PlacedSource[]): number {
+        throw new Error("Not implemented");
     }
 }

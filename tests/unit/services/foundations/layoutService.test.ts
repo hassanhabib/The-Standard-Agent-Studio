@@ -120,4 +120,52 @@ describe("LayoutService frontier", () => {
         expect(Math.min(...fleet.map(each => each.radius))).toBeGreaterThan(actual[0].radius);
         expect(new Set(fleet.map(each => service.retrieveSectorAt(each.angle)))).toEqual(new Set(["Data", "Decision", "Direction"]));
     });
+
+    it("ShouldKeepLocalSourcesInsideTheWallsAndRemoteOnesBeyond", () => {
+        // given
+        const local = { ...source("folder", "Data"), remote: false };
+        const remote = { ...source("url", "Data"), remote: true };
+
+        // when
+        const actual = service.layOutFrontier([local, remote]);
+        const wall = service.measureWall(actual);
+
+        // then
+        expect(actual.map(each => [each.id, each.home])).toEqual([["folder", true], ["url", false]]);
+        expect(actual[0].radius).toBeGreaterThan(620);
+        expect(actual[0].radius).toBeLessThan(wall);
+        expect(actual[1].radius).toBeGreaterThan(wall);
+        expect(service.retrieveSectorAt(actual[0].angle)).toBe("Data");
+    });
+
+    it("ShouldPushTheWallsOutAsLocalSourcesGrow", () => {
+        // given
+        const locals = Array.from({ length: 60 }, (_, index) => ({ ...source(`local-${index}`, "Data"), remote: false }));
+        const remote = { ...source("url", "Data"), remote: true };
+        const ally = { id: "agent:0", kind: "agent" as const, label: "ally", ownerKey: "agents", nature: "Direction" as const };
+
+        // when
+        const actual = service.layOutFrontier([...locals, remote, ally]);
+        const wall = service.measureWall(actual);
+
+        // then
+        const home = actual.filter(each => each.home);
+        expect(new Set(home.map(each => each.radius)).size).toBeGreaterThan(1);
+        expect(Math.max(...home.map(each => each.radius))).toBeLessThan(wall);
+        expect(actual.find(each => each.id === "url")!.radius).toBeGreaterThan(wall);
+        expect(actual.find(each => each.id === "agent:0")!.radius).toBeGreaterThan(actual.find(each => each.id === "url")!.radius);
+        expect(new Set(home.map(each => `${each.radius}:${each.angle.toFixed(3)}`)).size).toBe(60);
+    });
+
+    it("ShouldMeasureTheWallsAtTheOuterRingWhenNothingIsLocal", () => {
+        // given
+        const actual = service.layOutFrontier([source("url", "Data")]);
+
+        // when
+        const wall = service.measureWall(actual);
+
+        // then
+        expect(wall).toBe(730);
+        expect(actual[0].radius).toBe(800);
+    });
 });

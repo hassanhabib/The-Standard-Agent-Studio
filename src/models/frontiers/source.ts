@@ -22,8 +22,10 @@ export interface Source {
     remote?: boolean;
 }
 
-// A source at its place on the frontier, beyond the outer ring.
+// A source at its place: inside the walls when it lives on this machine (home), beyond them
+// on the frontier when it is reached over the network.
 export interface PlacedSource extends Source {
+    home: boolean;
     angle: number;
     radius: number;
     x: number;

@@ -111,4 +111,33 @@ describe("SourceService", () => {
             ["sink", "teller-agent"]
         ]);
     });
+
+    it("ShouldTellWhichSourcesAreReachedOverTheNetwork", () => {
+        // given
+        const document: AgentDocument = {
+            brain: { apiUrl: "http://localhost:11434/v1/", model: "local" },
+            gate: { apiUrl: "https://api.example.com/v1/", model: "hosted" },
+            knowledge: "Knowledge",
+            memory: "https://memory.example.com/agent",
+            sessions: { path: "sessions" },
+            audit: "audit.jsonl",
+            telemetry: true,
+            logTo: "https://logs.example.com/ingest"
+        };
+
+        // when
+        const actualSources = service.retrieveAllSources(document);
+
+        // then
+        expect(actualSources.map(source => [source.ownerKey, source.remote])).toEqual([
+            ["brain", false],
+            ["gate", true],
+            ["knowledge", false],
+            ["memory", true],
+            ["sessions", false],
+            ["audit", false],
+            ["telemetry", true],
+            ["logTo", true]
+        ]);
+    });
 });

@@ -19,7 +19,7 @@ const building = (key: string, present: boolean, companions: string[] = []): Bui
     companions: companions.map(companion => ({ capability: { key: companion } as Capability, present: true, issues: [] }))
 });
 
-const frontier: PlacedSource[] = [{ id: "mcp:a", kind: "mcp", label: "a", ownerKey: "mcp", nature: "Direction", angle: 90, radius: 800, x: 0, y: 440 }];
+const frontier: PlacedSource[] = [{ id: "mcp:a", kind: "mcp", label: "a", ownerKey: "mcp", nature: "Direction", home: false, angle: 90, radius: 800, x: 0, y: 440 }];
 
 const create = (buildings: Building[], issues: DocumentIssue[] = []) => {
     const assessment: Assessment = { issues, readiness: { profiles: [] } };
