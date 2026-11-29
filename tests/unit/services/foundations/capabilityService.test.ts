@@ -3,11 +3,13 @@
 // Licensed under the The Standard Software License (TSSL)
 // ---------------------------------------------------------------
 import { describe, expect, it, vi } from "vitest";
-import type { ISchemaBroker } from "../../../../src/brokers/schemas/schemaBroker";
+import { SchemaBroker, type ISchemaBroker } from "../../../../src/brokers/schemas/schemaBroker";
 import type { CapabilityPlacement } from "../../../../src/models/capabilities/capability";
 import type { JsonSchema } from "../../../../src/models/schemas/jsonSchema";
 import {
+    CapabilityDependencyException,
     CapabilityValidationException,
+    FailedCapabilitySchemaException,
     InvalidCapabilityPlacementException
 } from "../../../../src/models/capabilities/exceptions";
 import { CapabilityService } from "../../../../src/services/foundations/capabilities/capabilityService";
@@ -91,5 +93,42 @@ describe("CapabilityService validations", () => {
             expect((actual.innerException as InvalidCapabilityPlacementException).data)
                 .toEqual(invalidCapabilityPlacementException.data);
         }
+    });
+});
+
+describe("CapabilityService exceptions", () => {
+    it("ShouldThrowDependencyExceptionOnRetrieveAllIfSchemaFails", () => {
+        // given
+        const schemaError = new Error("The schema could not be read.");
+        const schemaBroker: ISchemaBroker = {
+            selectAgentDocumentSchema: vi.fn(() => { throw schemaError; })
+        };
+
+        const service = new CapabilityService(schemaBroker, randomPlacements());
+
+        // when
+        const retrieveAllAction = () => service.retrieveAllCapabilities();
+
+        // then
+        expect(retrieveAllAction).toThrow(CapabilityDependencyException);
+
+        try {
+            retrieveAllAction();
+        } catch (error) {
+            const actual = error as CapabilityDependencyException;
+            expect(actual.innerException).toBeInstanceOf(FailedCapabilitySchemaException);
+            expect((actual.innerException as FailedCapabilitySchemaException).innerException).toBe(schemaError);
+        }
+    });
+
+    it("ShouldPlaceEveryKeyOfTheEmittedAgentDocument", () => {
+        // given
+        const service = new CapabilityService(new SchemaBroker());
+
+        // when
+        const retrieveAllAction = () => service.retrieveAllCapabilities();
+
+        // then
+        expect(retrieveAllAction).not.toThrow();
     });
 });
