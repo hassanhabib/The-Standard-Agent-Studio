@@ -122,7 +122,7 @@ export function App() {
             )}
 
             <main className="battlefield">
-                <BuildSidebar map={map} placingKey={placingKey} onChoose={key => (placingKey === key ? build(key) : startPlacing(key))} onDragging={setDragging} />
+                <BuildSidebar map={map} placingKey={placingKey} onChoose={key => (placingKey === key ? build(key) : startPlacing(key))} onSelect={select} onDragging={setDragging} />
                 <div className="theatre">
                     <MapView
                         map={map}
