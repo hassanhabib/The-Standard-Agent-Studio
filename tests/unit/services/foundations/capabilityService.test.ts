@@ -6,6 +6,10 @@ import { describe, expect, it, vi } from "vitest";
 import type { ISchemaBroker } from "../../../../src/brokers/schemas/schemaBroker";
 import type { CapabilityPlacement } from "../../../../src/models/capabilities/capability";
 import type { JsonSchema } from "../../../../src/models/schemas/jsonSchema";
+import {
+    CapabilityValidationException,
+    InvalidCapabilityPlacementException
+} from "../../../../src/models/capabilities/exceptions";
 import { CapabilityService } from "../../../../src/services/foundations/capabilities/capabilityService";
 
 const randomPlacements = (): CapabilityPlacement[] => [
@@ -47,5 +51,45 @@ describe("CapabilityService", () => {
         // then
         expect(actualCapabilities).toEqual(expectedCapabilities);
         expect(schemaBroker.selectAgentDocumentSchema).toHaveBeenCalledTimes(1);
+    });
+});
+
+describe("CapabilityService validations", () => {
+    it("ShouldThrowValidationExceptionOnRetrieveAllIfAnatomyAndDocumentDisagree", () => {
+        // given
+        const placements = [
+            ...randomPlacements(),
+            { key: "retired", title: "Retired", nature: "Data", region: "Retrieval" } as CapabilityPlacement
+        ];
+
+        const schema = randomSchema(["brain", "skills", "buget"]);
+        const service = new CapabilityService(createSchemaBroker(schema), placements);
+
+        const invalidCapabilityPlacementException = new InvalidCapabilityPlacementException();
+
+        invalidCapabilityPlacementException.upsertDataList(
+            "buget", "Key is in the agent document but has no place in the anatomy");
+
+        invalidCapabilityPlacementException.upsertDataList(
+            "retired", "Key has a place in the anatomy but is not in the agent document");
+
+        const expectedCapabilityValidationException =
+            new CapabilityValidationException(invalidCapabilityPlacementException);
+
+        // when
+        const retrieveAllAction = () => service.retrieveAllCapabilities();
+
+        // then
+        expect(retrieveAllAction).toThrow(CapabilityValidationException);
+
+        try {
+            retrieveAllAction();
+        } catch (error) {
+            const actual = error as CapabilityValidationException;
+            expect(actual.message).toBe(expectedCapabilityValidationException.message);
+            expect(actual.innerException).toBeInstanceOf(InvalidCapabilityPlacementException);
+            expect((actual.innerException as InvalidCapabilityPlacementException).data)
+                .toEqual(invalidCapabilityPlacementException.data);
+        }
     });
 });
