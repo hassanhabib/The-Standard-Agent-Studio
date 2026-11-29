@@ -4,19 +4,13 @@
 // ---------------------------------------------------------------
 import {
     CapabilityDependencyException,
-    CapabilityValidationException,
-    FailedCapabilitySchemaException,
-    InvalidCapabilityPlacementException
+    FailedCapabilitySchemaException
 } from "../../../models/capabilities/exceptions";
 
 export function tryCatch<T>(returningFunction: () => T): T {
     try {
         return returningFunction();
     } catch (error) {
-        if (error instanceof InvalidCapabilityPlacementException) {
-            throw new CapabilityValidationException(error);
-        }
-
         throw new CapabilityDependencyException(
             new FailedCapabilitySchemaException(error as Error));
     }
