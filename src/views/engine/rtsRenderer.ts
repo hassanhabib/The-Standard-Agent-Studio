@@ -10,7 +10,7 @@ import type { Building, StudioMap } from "../../models/studios/studioMap";
 import { drawBuilding, drawHeadquarters } from "./buildingArt";
 import { natureColors } from "./palette";
 import { createProceduralTextures, type ProceduralTextures } from "./proceduralTextures";
-import { loadSpriteAtlas, spriteFrame, type SpriteAtlas } from "./spriteAtlas";
+import { loadSpriteAtlas, standOnPlate, type SpriteAtlas } from "./spriteAtlas";
 import { TrafficSimulator, type TrafficEvent, type TrafficStats } from "./traffic";
 
 export interface RendererCallbacks {
@@ -308,8 +308,7 @@ export class RtsRenderer {
 
             if (texture) {
                 this.ghostSprite = new Sprite(texture);
-                this.ghostSprite.anchor.set(0.5, spriteFrame.plateCentreY / spriteFrame.size);
-                this.ghostSprite.scale.set(size / spriteFrame.plateWidth);
+                standOnPlate(this.ghostSprite, size);
                 this.ghost.addChild(this.ghostSprite);
             }
 
@@ -562,8 +561,7 @@ export class RtsRenderer {
         if (art && (art.active || art.dormant)) {
             const texture = (present ? art.active ?? art.dormant : art.dormant ?? art.active) as Texture;
             const sprite = new Sprite(texture);
-            sprite.anchor.set(0.5, spriteFrame.plateCentreY / spriteFrame.size);
-            sprite.scale.set(size / spriteFrame.plateWidth);
+            standOnPlate(sprite, size);
             body.addChild(sprite);
 
             if (present) {
@@ -667,8 +665,7 @@ export class RtsRenderer {
             // Every depot is a real building of its kind: a second Skills Depot looks like the first.
             size = source.kind === "skills" || source.kind === "mcp" ? 104 : 90;
             const sprite = new Sprite(depotArt);
-            sprite.anchor.set(0.5, spriteFrame.plateCentreY / spriteFrame.size);
-            sprite.scale.set(size / spriteFrame.plateWidth);
+            standOnPlate(sprite, size);
             body.addChild(sprite);
 
             if (source.remote !== undefined) {
@@ -698,8 +695,7 @@ export class RtsRenderer {
 
                     if (brain?.active) {
                         const sprite = new Sprite(brain.active);
-                        sprite.anchor.set(0.5, spriteFrame.plateCentreY / spriteFrame.size);
-                        sprite.scale.set(118 / spriteFrame.plateWidth);
+                        standOnPlate(sprite, 118);
                         body.addChild(sprite);
                     } else {
                         const hq = drawHeadquarters(true).art;
@@ -795,8 +791,7 @@ export class RtsRenderer {
 
         if (texture) {
             const sprite = new Sprite(texture);
-            sprite.anchor.set(0.5, spriteFrame.plateCentreY / spriteFrame.size);
-            sprite.scale.set(size / spriteFrame.plateWidth);
+            standOnPlate(sprite, size);
             sprite.position.set(at.x, at.y);
             sprite.tint = 0x8a93a3;
             this.effects.addChild(sprite);
@@ -1101,10 +1096,10 @@ export class RtsRenderer {
     // ---- construction, demolition and the placement ghost -----------------------------
 
     private raise(view: BuildingView): void {
-        const scale = view.size / spriteFrame.plateWidth;
-        const hasArt = this.atlas.get(view.key)?.active || this.atlas.get(view.key)?.dormant;
-        const top = hasArt ? -spriteFrame.plateCentreY * scale : -view.size * 0.95;
-        const bottom = hasArt ? (spriteFrame.size - spriteFrame.plateCentreY) * scale : view.size * 0.3;
+        const sprite = view.body.children.find(child => child instanceof Sprite) as Sprite | undefined;
+        const height = sprite ? sprite.texture.height * sprite.scale.y : 0;
+        const top = sprite ? -sprite.anchor.y * height : -view.size * 0.95;
+        const bottom = sprite ? (1 - sprite.anchor.y) * height : view.size * 0.3;
         const mask = new Graphics();
         const rig = new Graphics();
         view.root.addChild(mask, rig);
