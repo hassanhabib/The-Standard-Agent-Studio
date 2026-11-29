@@ -54,6 +54,39 @@ describe("SourceService", () => {
         expect(new Set(actualSources.map(source => source.id)).size).toBe(actualSources.length);
     });
 
+    it("ShouldRetrieveEachDepotWithItsEntryAndWhetherItIsRemote", () => {
+        // given
+        const document: AgentDocument = {
+            skills: ["Skills", "https://skills.example.com/team/pack"],
+            mcp: ["https://mcp.example.com/", { command: "npx", arguments: ["server"] }]
+        };
+
+        // when
+        const actualSources = service.retrieveAllSources(document);
+
+        // then
+        expect(actualSources.map(source => [source.label, source.entryIndex, source.remote])).toEqual([
+            ["Skills", 0, false],
+            ["skills.example.com/team/pack", 1, true],
+            ["mcp.example.com", 0, true],
+            ["npx server", 1, false]
+        ]);
+    });
+
+    it("ShouldRetrieveASingleDepotAsTheFirstEntry", () => {
+        // given
+        const document: AgentDocument = { skills: "Skills", mcp: "https://mcp.example.com/" };
+
+        // when
+        const actualSources = service.retrieveAllSources(document);
+
+        // then
+        expect(actualSources.map(source => [source.label, source.entryIndex, source.remote])).toEqual([
+            ["Skills", 0, false],
+            ["mcp.example.com", 0, true]
+        ]);
+    });
+
     it("ShouldRetrieveNoSourcesFromAnEmptySeedOrSwitchedOffValues", () => {
         // given
         const document: AgentDocument = { memory: false, telemetry: false };

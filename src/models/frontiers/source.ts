@@ -16,6 +16,10 @@ export interface Source {
     ownerKey: string;
     nature: Nature;
     agentIndex?: number;
+    // For depots that come in numbers (skills, MCP servers): which entry of the list this is,
+    // and whether it is reached over the network rather than on this machine.
+    entryIndex?: number;
+    remote?: boolean;
 }
 
 // A source at its place on the frontier, beyond the outer ring.
