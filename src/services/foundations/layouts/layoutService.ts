@@ -2,7 +2,7 @@
 // Copyright (c) Hassan Habib All rights reserved.
 // Licensed under the The Standard Software License (TSSL)
 // ---------------------------------------------------------------
-import type { PolarSlot, Ring, Sector } from "../../../models/layouts/polarLayout";
+import { ringRadii, sectorArcs, type PolarSlot, type Ring, type Sector } from "../../../models/layouts/polarLayout";
 
 export interface LayoutRequest {
     key: string;
@@ -18,15 +18,40 @@ export interface ILayoutService {
 
 // Geometry reaches no resource, so like ReturnService this foundation holds no broker.
 export class LayoutService implements ILayoutService {
+    // A 2:1 squash of the flat circle gives the camera its RTS angle.
     public projectToIso(radius: number, angleDegrees: number): { x: number; y: number } {
-        throw new Error("Not implemented");
+        const radians = (angleDegrees * Math.PI) / 180;
+
+        return { x: radius * Math.cos(radians), y: radius * Math.sin(radians) * 0.55 };
     }
 
     public retrieveSectorAt(angleDegrees: number): Sector {
-        throw new Error("Not implemented");
+        const angle = ((angleDegrees % 360) + 360) % 360;
+
+        if (angle >= sectorArcs.Data.start && angle < sectorArcs.Data.end) {
+            return "Data";
+        }
+
+        return angle >= sectorArcs.Direction.start && angle < sectorArcs.Direction.end
+            ? "Direction"
+            : "Decision";
     }
 
+    // Every capability has one fixed slot: the n slots of a ring's sector divide its arc into
+    // n + 1 equal steps, so the map and agent.json can always be read from each other.
     public layOutSlots(requests: LayoutRequest[]): PolarSlot[] {
-        throw new Error("Not implemented");
+        return requests.map(request => {
+            if (!request.sector || request.ring === 0) {
+                return { ...request, angle: 0, x: 0, y: 0 };
+            }
+
+            const neighbours = requests.filter(other => other.ring === request.ring && other.sector === request.sector);
+            const arc = sectorArcs[request.sector];
+            const step = (arc.end - arc.start) / (neighbours.length + 1);
+            const angle = (arc.start + step * (neighbours.indexOf(request) + 1)) % 360;
+            const { x, y } = this.projectToIso(ringRadii[request.ring], angle);
+
+            return { ...request, angle, x, y };
+        });
     }
 }
