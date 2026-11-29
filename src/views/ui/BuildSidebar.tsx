@@ -2,10 +2,11 @@
 // Copyright (c) Hassan Habib All rights reserved.
 // Licensed under the The Standard Software License (TSSL)
 // ---------------------------------------------------------------
-import { useMemo, useRef, useState, type CSSProperties, type DragEvent } from "react";
+import { useEffect, useMemo, useRef, useState, type CSSProperties, type DragEvent } from "react";
 import type { Nature } from "../../models/capabilities/nature";
 import type { Building, StudioMap } from "../../models/studios/studioMap";
 import { paintedKeys } from "../engine/spriteAtlas";
+import { play } from "../game/sound";
 
 interface BuildSidebarProps {
     map: StudioMap;
@@ -33,6 +34,9 @@ const painted = new Set<string>(paintedKeys);
 const art = (key: string, state: "active" | "dormant") =>
     painted.has(key) ? `${import.meta.env.BASE_URL}art/buildings/${key}-${state}.webp` : null;
 
+// The browser's own drag picture is a faded screenshot; the Studio carries its own instead.
+const blank = typeof Image === "undefined" ? null : Object.assign(new Image(), { src: "data:image/gif;base64,R0lGODlhAQABAIAAAAAAAP///yH5BAEAAAAALAAAAAABAAEAAAIBRAA7" });
+
 const natureVar: Record<Nature, string> = { Data: "var(--data)", Decision: "var(--decision)", Direction: "var(--direction)", Identity: "#fff3e0" };
 
 // The command card: the base's buildings as portraits, by district and tier, the way an RTS
@@ -41,7 +45,39 @@ const natureVar: Record<Nature, string> = { Data: "var(--data)", Decision: "var(
 export function BuildSidebar({ map, placingKey, onChoose, onSelect, onDragging }: BuildSidebarProps) {
     const [district, setDistrict] = useState<District>("Data");
     const [hovered, setHovered] = useState<string | null>(null);
-    const dragImage = useRef<HTMLImageElement | null>(null);
+    const carried = useRef<HTMLDivElement | null>(null);
+    const [carrying, setCarrying] = useState<Building | null>(null);
+
+    // While a building is carried over the panel, a portrait rides the cursor; over the map the
+    // map draws its own ghost, so the portrait steps aside.
+    useEffect(() => {
+        if (!carrying) {
+            return;
+        }
+
+        const follow = (event: globalThis.DragEvent) => {
+            const element = carried.current;
+
+            if (!element) {
+                return;
+            }
+
+            const overMap = (event.target as Element | null)?.closest?.(".map, .minimap") != null;
+            element.style.transform = `translate(${event.clientX - 48}px, ${event.clientY - 64}px) scale(${overMap ? 0.4 : 1})`;
+            element.style.opacity = overMap ? "0" : "1";
+        };
+
+        const finish = () => setCarrying(null);
+        document.addEventListener("dragover", follow);
+        document.addEventListener("dragend", finish);
+        document.addEventListener("drop", finish);
+
+        return () => {
+            document.removeEventListener("dragover", follow);
+            document.removeEventListener("dragend", finish);
+            document.removeEventListener("drop", finish);
+        };
+    }, [carrying]);
 
     const next = map.readiness.profiles.find(profile => !profile.reached);
     const objectives = new Set(next?.missing.flatMap(missing => missing.anyOf) ?? []);
@@ -58,15 +94,13 @@ export function BuildSidebar({ map, placingKey, onChoose, onSelect, onDragging }
         const key = building.capability.key;
         event.dataTransfer.setData("text/x-capability", key);
         event.dataTransfer.effectAllowed = "copy";
-        const source = art(key, "active");
 
-        if (source) {
-            const image = dragImage.current ?? new Image();
-            image.src = source;
-            dragImage.current = image;
-            event.dataTransfer.setDragImage(image, 64, 72);
+        if (blank) {
+            event.dataTransfer.setDragImage(blank, 0, 0);
         }
 
+        setCarrying(building);
+        play("lift");
         onDragging(key);
     };
 
@@ -210,6 +244,15 @@ export function BuildSidebar({ map, placingKey, onChoose, onSelect, onDragging }
                     )
                     : <p className="dossier-empty">Point at a building to read its dossier.</p>}
             </section>
+
+            {carrying && (
+                <div ref={carried} className="carried" aria-hidden="true" style={{ "--tone": natureVar[carrying.capability.nature] } as CSSProperties}>
+                    {art(carrying.capability.key, "active")
+                        ? <img src={art(carrying.capability.key, "active")!} alt="" />
+                        : <span className="unit-blueprint big">{carrying.capability.building.split(" ").map(word => word[0]).join("").slice(0, 3)}</span>}
+                    <span className="carried-label">{carrying.capability.building}</span>
+                </div>
+            )}
         </aside>
     );
 }

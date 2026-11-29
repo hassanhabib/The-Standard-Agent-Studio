@@ -5,6 +5,7 @@
 import { useEffect, useRef, type DragEvent, type MouseEvent } from "react";
 import type { Sector } from "../../models/layouts/polarLayout";
 import type { StudioMap } from "../../models/studios/studioMap";
+import { play } from "../game/sound";
 import { RtsRenderer } from "../engine/rtsRenderer";
 import type { TrafficStats } from "../engine/traffic";
 
@@ -31,6 +32,7 @@ export function MapView(props: MapViewProps) {
     const handlers = useRef(props);
     const latest = useRef({ map, selectedKey, placingKey, simulate });
     const lastSector = useRef<Sector | "Centre">("Centre");
+    const snapped = useRef(false);
     handlers.current = props;
     latest.current = { map, selectedKey, placingKey, simulate };
 
@@ -71,8 +73,15 @@ export function MapView(props: MapViewProps) {
         if (draggingKey) {
             renderer.current?.showGhost(draggingKey, event.clientX, event.clientY, sector => {
                 lastSector.current = sector;
+                const ok = fits(draggingKey, sector);
 
-                return fits(draggingKey, sector);
+                if (ok && !snapped.current) {
+                    play("snap");
+                }
+
+                snapped.current = ok;
+
+                return ok;
             });
         }
     };
@@ -81,6 +90,7 @@ export function MapView(props: MapViewProps) {
         event.preventDefault();
         const key = event.dataTransfer.getData("text/x-capability") || draggingKey;
         renderer.current?.hideGhost();
+        snapped.current = false;
 
         if (!key) {
             return;
@@ -109,7 +119,7 @@ export function MapView(props: MapViewProps) {
                 role="application"
                 aria-label="Agent map. Drag to pan, scroll to zoom, arrow keys or W A S D to move, Home to recentre."
                 onDragOver={onDragOver}
-                onDragLeave={() => renderer.current?.hideGhost()}
+                onDragLeave={() => { renderer.current?.hideGhost(); snapped.current = false; }}
                 onDrop={onDrop} />
             <canvas ref={minimap} className="minimap" width={360} height={220} onMouseDown={onMinimap} aria-label="Minimap" />
         </>

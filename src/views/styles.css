@@ -417,3 +417,44 @@ input[type="text"], input[type="number"], input[type="search"], select, textarea
 .armory > .dossier { height: 132px; min-height: 132px; overflow: hidden; }
 .dossier:not(.on) .dossier-empty { margin: auto; }
 .gauge > span:first-child { white-space: nowrap; }
+
+/* The carried building: a portrait that rides the cursor until the map's ghost takes over. */
+.carried {
+    position: fixed;
+    left: 0;
+    top: 0;
+    width: 96px;
+    pointer-events: none;
+    z-index: 1000;
+    transform: translate(-200px, -200px);
+    transition: opacity 120ms ease, transform 40ms linear;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    filter: drop-shadow(0 14px 18px rgba(0, 0, 0, 0.6)) drop-shadow(0 0 10px var(--tone));
+    animation: carried-bob 900ms ease-in-out infinite alternate;
+}
+
+.carried img {
+    width: 96px;
+    height: 96px;
+    object-fit: contain;
+}
+
+.carried-label {
+    margin-top: -6px;
+    padding: 2px 8px;
+    border: 1px solid var(--tone);
+    border-radius: 3px;
+    background: rgba(5, 8, 13, 0.85);
+    color: #e7edf5;
+    font: 600 10px/1.4 system-ui, sans-serif;
+    letter-spacing: 0.08em;
+    text-transform: uppercase;
+    white-space: nowrap;
+}
+
+@keyframes carried-bob {
+    from { margin-top: 0; }
+    to { margin-top: -6px; }
+}

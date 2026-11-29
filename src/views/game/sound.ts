@@ -3,9 +3,10 @@
 // Licensed under the The Standard Software License (TSSL)
 // ---------------------------------------------------------------
 
-// Synthesized cues, so the Studio ships no audio files: a thud when a building lands, a falling
+// Synthesized cues, so the Studio ships no audio files: a thud when a building lands, a ratchet
+// while it rises, a two-note call when it comes online, a falling
 // tone when one is scrapped, a chime for an objective and a chord for a new tier.
-export type Cue = "build" | "scrap" | "objective" | "tier" | "refused" | "click";
+export type Cue = "build" | "construct" | "online" | "scrap" | "objective" | "tier" | "refused" | "click" | "lift" | "snap";
 
 let context: AudioContext | null = null;
 let muted = (() => {
@@ -66,6 +67,17 @@ export function play(cue: Cue): void {
                 tone(now, 140, 0.25, "sine", 0.35, 60);
                 tone(now + 0.04, 660, 0.18, "triangle", 0.08, 990);
                 break;
+            case "construct":
+                for (let index = 0; index < 14; index++) {
+                    tone(now + 0.25 + index * 0.1, 220 + index * 28, 0.05, "square", 0.022);
+                }
+
+                break;
+            case "online":
+                tone(now, 523, 0.16, "triangle", 0.08);
+                tone(now + 0.11, 784, 0.32, "triangle", 0.09);
+                tone(now, 90, 0.3, "sine", 0.25, 50);
+                break;
             case "scrap":
                 tone(now, 420, 0.35, "sawtooth", 0.06, 90);
                 break;
@@ -78,6 +90,13 @@ export function play(cue: Cue): void {
                 break;
             case "refused":
                 tone(now, 160, 0.3, "square", 0.05, 110);
+                break;
+            case "lift":
+                tone(now, 300, 0.12, "sine", 0.12, 520);
+                break;
+            case "snap":
+                tone(now, 1200, 0.04, "square", 0.03);
+                tone(now + 0.03, 1800, 0.06, "triangle", 0.05);
                 break;
             case "click":
                 tone(now, 900, 0.05, "square", 0.025);

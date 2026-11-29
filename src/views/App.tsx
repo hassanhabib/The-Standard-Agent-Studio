@@ -17,6 +17,9 @@ import { TriadDrawer } from "./ui/TriadDrawer";
 import type { TrafficStats } from "./engine/traffic";
 import { describeMissions } from "./game/missions";
 import { isMuted, play, setMuted } from "./game/sound";
+
+// How long a building takes to rise on the map; the cheers wait for it to finish.
+const buildMs = 1800;
 import { MissionTracker } from "./ui/MissionTracker";
 import { agentTemplates } from "../models/templates/agentTemplates";
 
@@ -74,8 +77,13 @@ export function App() {
             return;
         }
 
-        if ([...built].some(key => !previous.built.has(key))) {
+        const raised = [...built].some(key => !previous.built.has(key));
+        const landed = raised ? buildMs : 0;
+
+        if (raised) {
             play("build");
+            play("construct");
+            window.setTimeout(() => play("online"), buildMs);
         } else if ([...previous.built].some(key => !built.has(key))) {
             play("scrap");
         }
@@ -83,8 +91,10 @@ export function App() {
         const order = ["Core", "Reliable", "Enterprise", "Critical"];
 
         if (tier && order.indexOf(tier) > order.indexOf(previous.tier ?? "")) {
-            window.setTimeout(() => play("tier"), 250);
-            setBanner({ title: `${tier.toUpperCase()} TIER`, sub: tier === "Core" ? "The agent is alive." : "The agent has grown.", key: Date.now() });
+            window.setTimeout(() => {
+                play("tier");
+                setBanner({ title: `${tier.toUpperCase()} TIER`, sub: tier === "Core" ? "The agent is alive." : "The agent has grown.", key: Date.now() });
+            }, landed + 250);
 
             return;
         }
@@ -92,8 +102,10 @@ export function App() {
         const fresh = objectives.find(each => each.done && !previous.done.has(each.id));
 
         if (fresh) {
-            window.setTimeout(() => play("objective"), 200);
-            setNotice(`Objective complete: ${fresh.title}`);
+            window.setTimeout(() => {
+                play("objective");
+                setNotice(`Objective complete: ${fresh.title}`);
+            }, landed + 200);
         }
     }, [map, objectives, path]);
 
@@ -114,6 +126,10 @@ export function App() {
 
         if (building && !building.present) {
             setCapability(key, defaultFor(shapesOf(building.capability.schema)[0], building.capability.example));
+            // The player watches it rise; the settings open with a click once it stands.
+            select(null);
+
+            return;
         }
 
         select(key);
