@@ -10,7 +10,7 @@ import type { Building, StudioMap } from "../../models/studios/studioMap";
 import { drawBuilding, drawHeadquarters } from "./buildingArt";
 import { natureColors } from "./palette";
 import { createProceduralTextures, type ProceduralTextures } from "./proceduralTextures";
-import { loadSpriteAtlas, standOnPlate, type SpriteAtlas } from "./spriteAtlas";
+import { facingOf, loadSpriteAtlas, loadUnitArt, standOnPlate, type SpriteAtlas, type UnitArt } from "./spriteAtlas";
 import { TrafficSimulator, type TrafficEvent, type TrafficStats } from "./traffic";
 
 export interface RendererCallbacks {
@@ -34,6 +34,10 @@ const hqFootprint = 290;
 const deniedColor = 0xff1744;
 const approvalColor = 0xe040fb;
 const packetSpeed = 620;
+const squadSpeed = 150;
+const squadScale = 0.34;
+const maxSquads = 12;
+const patrolCount = 4;
 const poolSize = 6000;
 const buildDuration = 1800;
 const sinkDuration = 800;
@@ -80,6 +84,25 @@ interface Packet {
     color: number;
     event: TrafficEvent;
     trail: Particle[];
+    head: Sprite | null;
+}
+
+// A squad sent out on a call: it walks from where the call left to the place it serves, stands
+// there a moment, and walks home. A patrol walks the walls for as long as the map is open.
+interface Squad {
+    sprite: Sprite;
+    from: Point;
+    to: Point;
+    t: number;
+    duration: number;
+    phase: "out" | "wait" | "back";
+    wait: number;
+}
+
+interface Patrol {
+    sprite: Sprite;
+    angle: number;
+    speed: number;
 }
 
 interface Spark {
@@ -147,6 +170,9 @@ export class RtsRenderer {
     private flights: Packet[] = [];
     private sparks: Spark[] = [];
     private markers: Marker[] = [];
+    private units: UnitArt = { squad: [] };
+    private squads: Squad[] = [];
+    private patrols: Patrol[] = [];
     private pool: Particle[] = [];
     private free: Particle[] = [];
     private flakes: { particle: Particle; speed: number; drift: number }[] = [];
@@ -239,6 +265,13 @@ export class RtsRenderer {
 
             if (this.lastMap) {
                 this.render(this.lastMap, this.lastView);
+            }
+        });
+
+        loadUnitArt().then(units => {
+            if (!this.destroyed) {
+                this.units = units;
+                this.raisePatrols();
             }
         });
     }
@@ -453,7 +486,15 @@ export class RtsRenderer {
 
     private rebuildEntities(map: StudioMap, view: RendererView): void {
         const now = this.elapsed;
+        // The squads out walking are not part of the base; they keep walking through a rebuild.
+        const walkers = [...this.squads, ...this.patrols].map(walker => walker.sprite);
+        walkers.forEach(walker => this.entities.removeChild(walker));
         this.entities.removeChildren().forEach(child => child.destroy({ children: true }));
+
+        if (walkers.length > 0) {
+            this.entities.addChild(...walkers);
+        }
+
         this.groundGlows.removeChildren().forEach(child => child.destroy());
         this.sourceLabels.removeChildren().forEach(child => child.destroy());
         this.views.clear();
@@ -934,7 +975,23 @@ export class RtsRenderer {
             return;
         }
 
-        this.flights.push({ from, to, control, t: 0, duration: Math.max(380, (distance / packetSpeed) * 1000), color, event, trail });
+        let head: Sprite | null = null;
+
+        if (this.units.packet) {
+            head = new Sprite(this.units.packet);
+            head.anchor.set(0.5);
+            head.tint = color;
+            head.position.set(from.x, from.y);
+            this.effects.addChild(head);
+        }
+
+        this.flights.push({ from, to, control, t: 0, duration: Math.max(380, (distance / packetSpeed) * 1000), color, event, trail, head });
+
+        // A call that reaches a source sends a squad out to it on foot, so busy depots draw a crowd.
+        if (!event.denied && !event.held && event.to.startsWith("source:") !== event.from.startsWith("source:")) {
+            const [home, away] = event.to.startsWith("source:") ? [from, to] : [to, from];
+            this.dispatch(home, away);
+        }
     }
 
     private arrive(event: TrafficEvent, at: Point, color: number): void {
@@ -993,10 +1050,21 @@ export class RtsRenderer {
     }
 
     private padlock(at: Point): void {
-        const lock = new Graphics();
-        lock.roundRect(-14, -12, 28, 22, 4).fill({ color: approvalColor });
-        lock.arc(0, -12, 9, Math.PI, 0).stroke({ width: 4, color: approvalColor });
-        lock.circle(0, -2, 3).fill({ color: 0x3a2a00 });
+        let lock: Container;
+
+        if (this.units.padlock) {
+            const sprite = new Sprite(this.units.padlock);
+            sprite.anchor.set(0.5, 0.6);
+            sprite.scale.set(0.34);
+            lock = sprite;
+        } else {
+            const drawn = new Graphics();
+            drawn.roundRect(-14, -12, 28, 22, 4).fill({ color: approvalColor });
+            drawn.arc(0, -12, 9, Math.PI, 0).stroke({ width: 4, color: approvalColor });
+            drawn.circle(0, -2, 3).fill({ color: 0x3a2a00 });
+            lock = drawn;
+        }
+
         lock.position.set(at.x, at.y - 70);
         this.effects.addChild(lock);
         this.markers.push({ graphic: lock, life: 2200, max: 2200 });
@@ -1053,6 +1121,7 @@ export class RtsRenderer {
         }
 
         this.flyPackets(dt);
+        this.walkSquads(dt);
         this.flySparks(dt);
 
         for (const marker of [...this.markers]) {
@@ -1384,6 +1453,116 @@ export class RtsRenderer {
         }
     }
 
+    // ---- the squads -------------------------------------------------------------------
+
+    private squadSprite(): Sprite | null {
+        if (this.units.squad.length < 8) {
+            return null;
+        }
+
+        const sprite = new Sprite(this.units.squad[4]);
+        sprite.anchor.set(0.5, 0.75);
+        sprite.scale.set(squadScale);
+        sprite.eventMode = "none";
+        this.entities.addChild(sprite);
+
+        return sprite;
+    }
+
+    private dispatch(from: Point, to: Point): void {
+        if (this.squads.length >= maxSquads) {
+            return;
+        }
+
+        const start = { x: from.x, y: from.y + 30 };
+        const end = { x: to.x, y: to.y + 34 };
+        const sprite = this.squadSprite();
+
+        if (!sprite) {
+            return;
+        }
+
+        sprite.position.set(start.x, start.y);
+        sprite.alpha = 0;
+        const distance = Math.hypot(end.x - start.x, end.y - start.y);
+        this.squads.push({ sprite, from: start, to: end, t: 0, duration: Math.max(900, (distance / squadSpeed) * 1000), phase: "out", wait: 700 });
+    }
+
+    private raisePatrols(): void {
+        for (let index = 0; index < patrolCount; index++) {
+            const sprite = this.squadSprite();
+
+            if (!sprite) {
+                return;
+            }
+
+            const direction = index % 2 === 0 ? 1 : -1;
+            this.patrols.push({ sprite, angle: (index / patrolCount) * Math.PI * 2 + 0.4, speed: direction * (0.035 + index * 0.006) });
+        }
+    }
+
+    private face(sprite: Sprite, dx: number, dy: number): void {
+        if (Math.abs(dx) + Math.abs(dy) > 0.01) {
+            sprite.texture = this.units.squad[facingOf(dx, dy)];
+        }
+    }
+
+    private walkSquads(dt: number): void {
+        const fogged = this.lastMap?.fogged ?? true;
+        const stride = Math.sin(this.elapsed / 110);
+
+        for (const squad of [...this.squads]) {
+            const { sprite } = squad;
+
+            if (squad.phase === "wait") {
+                squad.wait -= dt;
+                sprite.y = squad.to.y;
+
+                if (squad.wait <= 0) {
+                    squad.phase = "back";
+                    squad.t = 0;
+                    this.face(sprite, squad.from.x - squad.to.x, squad.from.y - squad.to.y);
+                }
+
+                continue;
+            }
+
+            squad.t = Math.min(1, squad.t + dt / squad.duration);
+            const [a, b] = squad.phase === "out" ? [squad.from, squad.to] : [squad.to, squad.from];
+            const ease = squad.t < 0.5 ? 2 * squad.t * squad.t : 1 - Math.pow(-2 * squad.t + 2, 2) / 2;
+            const x = a.x + (b.x - a.x) * ease;
+            const y = a.y + (b.y - a.y) * ease;
+            this.face(sprite, b.x - a.x, b.y - a.y);
+            sprite.position.set(x, y - Math.abs(stride) * 2.5);
+            sprite.zIndex = y;
+            sprite.alpha = squad.phase === "out" ? Math.min(1, squad.t * 6) : Math.min(1, (1 - squad.t) * 6);
+
+            if (squad.t >= 1) {
+                if (squad.phase === "out") {
+                    squad.phase = "wait";
+                    this.burst({ x, y: y - 10 }, 0x80d8ff, 4, 40);
+                } else {
+                    sprite.destroy();
+                    this.squads.splice(this.squads.indexOf(squad), 1);
+                }
+            }
+        }
+
+        const radius = this.wall + 34;
+
+        for (const patrol of this.patrols) {
+            patrol.angle += patrol.speed * dt / 1000;
+            const x = Math.cos(patrol.angle) * radius;
+            const y = Math.sin(patrol.angle) * radius * squash;
+            const dx = -Math.sin(patrol.angle) * patrol.speed;
+            const dy = Math.cos(patrol.angle) * squash * patrol.speed;
+            this.face(patrol.sprite, dx, dy);
+            patrol.sprite.position.set(x, y - Math.abs(stride) * 2);
+            patrol.sprite.zIndex = y;
+            patrol.sprite.visible = !fogged;
+        }
+    }
+
     private flyPackets(dt: number): void {
         const zoom = Math.max(1, Math.min(3, 0.7 / this.world.scale.x));
 
@@ -1402,7 +1581,14 @@ export class RtsRenderer {
                 particle.alpha = index === 0 ? 1 : 0.75 - index * 0.11;
             });
 
+            if (flight.head) {
+                const lead = flight.trail[0];
+                flight.head.position.set(lead.x, lead.y + Math.sin(this.elapsed / 90) * 1.5);
+                flight.head.scale.set(0.32 * zoom);
+            }
+
             if (done) {
+                flight.head?.destroy();
                 flight.trail.forEach(particle => this.release(particle));
                 this.flights.splice(this.flights.indexOf(flight), 1);
                 this.arrive(flight.event, flight.to, flight.color);

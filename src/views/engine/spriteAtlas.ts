@@ -2,7 +2,7 @@
 // Copyright (c) Hassan Habib All rights reserved.
 // Licensed under the The Standard Software License (TSSL)
 // ---------------------------------------------------------------
-import { Assets, Texture, type Sprite } from "pixi.js";
+import { Assets, Rectangle, Texture, type Sprite } from "pixi.js";
 import { spritePlates, type SpritePlate } from "./spritePlates";
 
 // The painted buildings of docs/art-direction.md, normalized to 512 px wide canvases (taller
@@ -72,4 +72,35 @@ export async function loadSpriteAtlas(): Promise<SpriteAtlas> {
     }));
 
     return atlas;
+}
+
+// The squads that walk the map and the small effects that ride the traffic: a squad strip of
+// eight facings (N, NE, E, SE, S, SW, W, NW), a tintable packet cube and the approval padlock.
+export interface UnitArt {
+    squad: Texture[];
+    packet?: Texture;
+    padlock?: Texture;
+}
+
+export const facings = ["N", "NE", "E", "SE", "S", "SW", "W", "NW"] as const;
+
+// The facing, of the eight, nearest a heading on screen; north is up.
+export const facingOf = (dx: number, dy: number): number =>
+    ((Math.round(Math.atan2(dx, -dy) / (Math.PI / 4)) % 8) + 8) % 8;
+
+const effectUrl = (path: string) => `${import.meta.env.BASE_URL}art/${path}.webp`;
+
+export async function loadUnitArt(): Promise<UnitArt> {
+    const [strip, packet, padlock] = await Promise.all([
+        loadOne(effectUrl("units/squad"), "squad"), loadOne(effectUrl("effects/packet"), "packet"), loadOne(effectUrl("effects/padlock"), "padlock")]);
+
+    const squad = strip
+        ? facings.map((_, index) => {
+            const size = strip.height;
+
+            return new Texture({ source: strip.source, frame: new Rectangle(index * size, 0, size, size) });
+        })
+        : [];
+
+    return { squad, packet, padlock };
 }
