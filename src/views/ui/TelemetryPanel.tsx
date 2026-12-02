@@ -17,12 +17,15 @@ interface TelemetryPanelProps {
     onDocument: (document: AgentDocument) => void;
     render: (format: ExportFormat) => string;
     onSave: (format: ExportFormat) => void;
+    commandTarget: string | null;
+    onCommand: (prompt: string) => void;
 }
 
 type Tab = "telemetry" | "json" | "export" | "issues";
 
-export function TelemetryPanel({ traffic, document, map, onDocument, render, onSave }: TelemetryPanelProps) {
+export function TelemetryPanel({ traffic, document, map, onDocument, render, onSave, commandTarget, onCommand }: TelemetryPanelProps) {
     const [tab, setTab] = useState<Tab>("telemetry");
+    const [command, setCommand] = useState("");
     const tabs: { id: Tab; label: string }[] = [
         { id: "telemetry", label: "Telemetry" },
         { id: "json", label: "agent.json" },
@@ -74,9 +77,23 @@ export function TelemetryPanel({ traffic, document, map, onDocument, render, onS
                         : <ul className="issues">{map.issues.map((issue, index) => <li key={index}><code>{issue.path || "/"}</code> {issue.message}</li>)}</ul>
                 )}
             </div>
-            <form className="command" onSubmit={event => event.preventDefault()}>
-                <textarea placeholder="Command the agent… (needs the Studio host)" disabled rows={2} />
-                <button type="submit" disabled>Send</button>
+            {/* The agent this map designs, running for real on the host the Live Fleet names. */}
+            <form className="command" onSubmit={event => { event.preventDefault(); onCommand(command); setCommand(""); }}>
+                <textarea
+                    aria-label="Command the agent"
+                    placeholder={commandTarget ? `Command ${commandTarget}…` : "Command the agent… (watch its host in the Live Fleet first)"}
+                    disabled={!commandTarget}
+                    value={command}
+                    onChange={event => setCommand(event.target.value)}
+                    onKeyDown={event => {
+                        if (event.key === "Enter" && !event.shiftKey && command.trim()) {
+                            event.preventDefault();
+                            onCommand(command);
+                            setCommand("");
+                        }
+                    }}
+                    rows={2} />
+                <button type="submit" disabled={!commandTarget || !command.trim()}>Send</button>
             </form>
         </aside>
     );

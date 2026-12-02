@@ -6,8 +6,7 @@ import { useEffect, useRef, useState } from "react";
 import type { FleetMember } from "../../models/fleets/fleetMember";
 import type { StudioMap } from "../../models/studios/studioMap";
 import type { IRunService } from "../../services/foundations/runs/runService";
-import { LiveTraffic } from "../engine/liveTraffic";
-import { emitLive } from "../state/liveBus";
+import { checkMember, runMember, useFleetRuns } from "../state/useFleetRuns";
 
 interface FleetPanelProps {
     fleet: FleetMember[];
@@ -18,8 +17,6 @@ interface FleetPanelProps {
     onLive: (live: boolean) => void;
 }
 
-type MemberStatus = { state: "unknown" | "alive" | "down" | "running" | "answered" | "failed"; text: string };
-
 const isLocalUrl = (url: string): boolean => {
     try {
         return ["localhost", "127.0.0.1", "[::1]"].includes(new URL(url).hostname);
@@ -28,28 +25,20 @@ const isLocalUrl = (url: string): boolean => {
     }
 };
 
-const traffic = new LiveTraffic();
-
 // The agents the Studio watches: hosts that serve a real agent. A prompt sent from here runs on
 // every host at once, and each frame the hosts stream is drawn on the map as it arrives.
 export function FleetPanel({ fleet, map, live, runs, onFleet, onLive }: FleetPanelProps) {
     const [name, setName] = useState("");
     const [url, setUrl] = useState("");
     const [prompt, setPrompt] = useState("");
-    const [status, setStatus] = useState<Record<string, MemberStatus>>({});
     const [open, setOpen] = useState(true);
+    const statuses = useFleetRuns(state => state.statuses);
     const latestMap = useRef(map);
     latestMap.current = map;
 
-    const report = (id: string, next: MemberStatus) => setStatus(current => ({ ...current, [id]: next }));
-
-    const check = (member: FleetMember) => runs.retrieveHeartbeatAsync(member)
-        .then(text => report(member.id, { state: "alive", text }))
-        .catch(error => report(member.id, { state: "down", text: describe(error) }));
-
     useEffect(() => {
-        fleet.forEach(check);
-    }, [fleet]);
+        fleet.forEach(member => void checkMember(runs, member));
+    }, [fleet, runs]);
 
     const add = () => {
         const id = `${name.trim().toLowerCase().replace(/[^a-z0-9]+/g, "-")}-${Date.now().toString(36)}`;
@@ -59,29 +48,11 @@ export function FleetPanel({ fleet, map, live, runs, onFleet, onLive }: FleetPan
         setUrl("");
     };
 
-    const send = async (member: FleetMember, text: string) => {
-        report(member.id, { state: "running", text: "Running…" });
-        emitLive(traffic.beginRun(member, latestMap.current, text));
-        let answer = "";
-
-        try {
-            for await (const event of runs.streamRunAsync(member, text)) {
-                emitLive(traffic.translate(member, event, latestMap.current));
-
-                if (event.type === "Response") {
-                    answer += event.content;
-                }
-            }
-
-            report(member.id, { state: "answered", text: answer || "The run ended without an answer." });
-        } catch (error) {
-            report(member.id, { state: "failed", text: describe(error) });
-        }
-    };
+    const makePrimary = (id: string) => onFleet(fleet.map(member => ({ ...member, primary: member.id === id })));
 
     const sendToAll = () => {
         onLive(true);
-        fleet.forEach(member => void send(member, prompt));
+        fleet.forEach(member => void runMember(runs, member, prompt, () => latestMap.current));
     };
 
     return (
@@ -97,15 +68,17 @@ export function FleetPanel({ fleet, map, live, runs, onFleet, onLive }: FleetPan
                     </label>
                     <ul>
                         {fleet.map(member => (
-                            <li key={member.id} className={`fleet-member ${status[member.id]?.state ?? "unknown"}`}>
+                            <li key={member.id} className={`fleet-member ${statuses[member.id]?.state ?? "unknown"}`}>
                                 <div className="fleet-member-head">
                                     <b>{member.name}</b>
-                                    <span className="fleet-tag">{member.primary ? "this map" : member.remote ? "remote" : "local"}</span>
-                                    <span className="fleet-state">{status[member.id]?.state ?? "unknown"}</span>
+                                    {member.primary
+                                        ? <span className="fleet-tag">this map</span>
+                                        : <button type="button" className="fleet-tag" title="Draw this agent's runs through the buildings on the map" onClick={() => makePrimary(member.id)}>{member.remote ? "remote" : "local"}</button>}
+                                    <span className="fleet-state">{statuses[member.id]?.state ?? "unknown"}</span>
                                     <button type="button" className="icon" title="Stop watching this agent" onClick={() => onFleet(fleet.filter(each => each.id !== member.id))}>✕</button>
                                 </div>
                                 <code>{member.url}</code>
-                                {status[member.id]?.text && <p className="fleet-answer">{status[member.id].text}</p>}
+                                {statuses[member.id]?.text && <p className="fleet-answer">{statuses[member.id].text}</p>}
                             </li>
                         ))}
                     </ul>
@@ -122,13 +95,4 @@ export function FleetPanel({ fleet, map, live, runs, onFleet, onLive }: FleetPan
             )}
         </section>
     );
-}
-
-function describe(error: unknown): string {
-    const inner = (error as { innerException?: { innerException?: Error; data?: Map<string, string[]> } })?.innerException;
-    const reasons = inner?.data ? [...inner.data.values()].flat() : [];
-
-    return reasons.length
-        ? reasons.join("; ")
-        : inner?.innerException?.message ?? (error as Error)?.message ?? "The run failed.";
 }
