@@ -114,4 +114,23 @@ describe("RunService", () => {
         expect(actualHeartbeat).toBe("The Standard Agent is alive.");
         expect(broker.getHeartbeatAsync).toHaveBeenCalledWith("http://localhost:5101");
     });
+
+    it("ShouldReachTheHostWithoutTheTrailingSlashItsAddressWasWrittenWithAsync", async () => {
+        // given
+        const broker: IAgentHostBroker = {
+            postStreamAsync: vi.fn().mockResolvedValue(responseOf("event: Response\ndata: hi\n\n")),
+            getHeartbeatAsync: vi.fn().mockResolvedValue(new Response("alive"))
+        };
+
+        const service = new RunService(broker);
+        const slashed: FleetMember = { ...member, url: "http://192.168.0.179:5101//" };
+
+        // when
+        await collect(service.streamRunAsync(slashed, "hello"));
+        await service.retrieveHeartbeatAsync(slashed);
+
+        // then
+        expect(broker.postStreamAsync).toHaveBeenCalledWith("http://192.168.0.179:5101", JSON.stringify({ prompt: "hello" }));
+        expect(broker.getHeartbeatAsync).toHaveBeenCalledWith("http://192.168.0.179:5101");
+    });
 });
