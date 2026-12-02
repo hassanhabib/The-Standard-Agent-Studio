@@ -2,12 +2,15 @@
 // Copyright (c) Hassan Habib All rights reserved.
 // Licensed under the The Standard Software License (TSSL)
 // ---------------------------------------------------------------
+import type { DesktopAgentHosts } from "../agentHosts/desktopAgentHostBroker";
+
 export interface IFileBroker {
     openText(): Promise<{ name: string; text: string } | null>;
     saveText(suggestedName: string, text: string): Promise<boolean>;
 }
 
 interface DesktopBridge {
+    agentHosts?: DesktopAgentHosts;
     openText(): Promise<{ name: string; text: string } | null>;
     saveText(suggestedName: string, text: string): Promise<boolean>;
 }

@@ -2,7 +2,9 @@
 // Copyright (c) Hassan Habib All rights reserved.
 // Licensed under the The Standard Software License (TSSL)
 // ---------------------------------------------------------------
-import { AgentHostBroker } from "../brokers/agentHosts/agentHostBroker";
+import { AgentHostBroker, type IAgentHostBroker } from "../brokers/agentHosts/agentHostBroker";
+import { DesktopAgentHostBroker } from "../brokers/agentHosts/desktopAgentHostBroker";
+import { ProxiedAgentHostBroker } from "../brokers/agentHosts/proxiedAgentHostBroker";
 import { FileBroker } from "../brokers/files/fileBroker";
 import { ProfileBroker } from "../brokers/profiles/profileBroker";
 import { SchemaBroker } from "../brokers/schemas/schemaBroker";
@@ -23,6 +25,19 @@ import { AssessmentOrchestrationService } from "../services/orchestrations/asses
 import { DocumentExchangeOrchestrationService } from "../services/orchestrations/exchanges/documentExchangeOrchestrationService";
 import { MapOrchestrationService } from "../services/orchestrations/maps/mapOrchestrationService";
 
+// Three ways to the agent hosts, one per home: the desktop shell asks from its own process, the
+// dev server forwards from its own origin, and a published page goes straight to the host,
+// which answers the origins it names.
+function createAgentHostBroker(): IAgentHostBroker {
+    const desktopHosts = globalThis.window?.standardAgentDesktop?.agentHosts;
+
+    if (desktopHosts) {
+        return new DesktopAgentHostBroker(desktopHosts);
+    }
+
+    return import.meta.env.DEV ? new ProxiedAgentHostBroker() : new AgentHostBroker();
+}
+
 // Composition, and nothing else: the views reach the studio only through this client.
 export function createStudioClient() {
     const schemaBroker = new SchemaBroker();
@@ -40,7 +55,7 @@ export function createStudioClient() {
         new CodeService(),
         new DraftService(new StorageBroker()));
 
-    return { studio, exchanges, runs: new RunService(new AgentHostBroker()), files: new FileBroker(), schema: schemaBroker.selectAgentDocumentSchema() };
+    return { studio, exchanges, runs: new RunService(createAgentHostBroker()), files: new FileBroker(), schema: schemaBroker.selectAgentDocumentSchema() };
 }
 
 export type StudioClient = ReturnType<typeof createStudioClient>;

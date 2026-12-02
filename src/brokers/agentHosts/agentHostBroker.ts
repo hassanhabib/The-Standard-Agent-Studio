@@ -8,18 +8,18 @@ export interface IAgentHostBroker {
     getHeartbeatAsync(hostUrl: string): Promise<Response>;
 }
 
-// The agent hosts, reached through the Studio's own origin: the dev server forwards
-// /agent-hosts to the host named in X-Agent-Host, because a host does not answer other origins.
+// The agent hosts, reached straight from the page: the host answers only when it names the
+// page's origin (Host:Cors:Origins), and a page served over https reaches https hosts only.
 export class AgentHostBroker implements IAgentHostBroker {
     public postStreamAsync(hostUrl: string, body: string): Promise<Response> {
-        return fetch("agent-hosts/api/V1/agents/streams", {
+        return fetch(`${hostUrl}/api/V1/agents/streams`, {
             method: "POST",
-            headers: { "Content-Type": "application/json", "X-Agent-Host": hostUrl },
+            headers: { "Content-Type": "application/json" },
             body
         });
     }
 
     public getHeartbeatAsync(hostUrl: string): Promise<Response> {
-        return fetch("agent-hosts/api/home", { headers: { "X-Agent-Host": hostUrl } });
+        return fetch(`${hostUrl}/api/home`);
     }
 }
