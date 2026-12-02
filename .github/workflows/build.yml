@@ -1,4 +1,4 @@
-name: Visual Builder Build
+name: Studio Build
 
 on:
   push:

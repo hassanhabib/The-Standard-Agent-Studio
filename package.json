@@ -3,7 +3,7 @@
   "version": "0.1.0",
   "description": "A free, open source, visual builder for agents on The Standard Agent Framework.",
   "author": "Hassan Habib",
-  "homepage": "https://github.com/hassanhabib/The-Standard-Agent-Visual-Builder",
+  "homepage": "https://github.com/hassanhabib/The-Standard-Agent-Studio",
   "license": "SEE LICENSE IN LICENSE.txt",
   "private": true,
   "type": "module",
@@ -40,7 +40,7 @@
   },
   "build": {
     "appId": "com.thestandard.agent.visualbuilder",
-    "productName": "Standard Agent Visual Builder",
+    "productName": "Standard Agent Studio",
     "directories": {
       "output": "release"
     },

@@ -16,7 +16,7 @@ function createWindow() {
         height: 920,
         minWidth: 900,
         minHeight: 600,
-        title: "Standard Agent Visual Builder",
+        title: "Standard Agent Studio",
         webPreferences: {
             preload: path.join(__dirname, "preload.cjs"),
             contextIsolation: true,
