@@ -1108,9 +1108,18 @@ export class RtsRenderer {
         if (this.lastView.live) {
             this.liveClock += dt;
 
-            if (this.liveQueue.length > 0 && this.liveClock >= 220) {
-                this.liveClock = 0;
+            // A lone frame waits a beat so it reads as its own decision; a backlog - a fleet
+            // answering at once - drains faster the longer it grows, so the map never trails the
+            // runs by more than about a second.
+            const spacing = Math.max(16, 180 / Math.max(1, this.liveQueue.length / 2));
+
+            while (this.liveQueue.length > 0 && this.liveClock >= spacing) {
+                this.liveClock -= spacing;
                 this.launch(this.liveQueue.shift()!);
+            }
+
+            if (this.liveQueue.length === 0) {
+                this.liveClock = Math.min(this.liveClock, spacing);
             }
         } else if (this.lastView.simulate && !this.lastMap?.fogged) {
             for (const event of this.simulator.tick(dt)) {
