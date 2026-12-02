@@ -24,7 +24,7 @@ export class RunService implements IRunService {
 
     public async *streamRunAsync(member: FleetMember, prompt: string): AsyncGenerator<RunEvent> {
         this.validateRun(member, prompt);
-        const response = await this.tryCatchHost(() => this.agentHostBroker.postStreamAsync(member.url, JSON.stringify({ prompt })));
+        const response = await this.tryCatchHost(() => this.agentHostBroker.postStreamAsync(this.addressOf(member), JSON.stringify({ prompt })));
         const reader = response.body!.pipeThrough(new TextDecoderStream()).getReader();
         let pending = "";
 
@@ -46,9 +46,14 @@ export class RunService implements IRunService {
 
     public async retrieveHeartbeatAsync(member: FleetMember): Promise<string> {
         this.validateRun(member, "heartbeat");
-        const response = await this.tryCatchHost(() => this.agentHostBroker.getHeartbeatAsync(member.url));
+        const response = await this.tryCatchHost(() => this.agentHostBroker.getHeartbeatAsync(this.addressOf(member)));
 
         return this.tryCatchHost(() => response.text());
+    }
+
+    // A host is one address whether or not it was written with a trailing slash.
+    private addressOf(member: FleetMember): string {
+        return member.url.replace(/\/+$/, "");
     }
 
     private toRunEvent(frame: string): RunEvent {
