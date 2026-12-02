@@ -7,6 +7,7 @@ import type { Capability } from "../../../../src/models/capabilities/capability"
 import type { ICapabilityService } from "../../../../src/services/foundations/capabilities/capabilityService";
 import type { ISourceService } from "../../../../src/services/foundations/sources/sourceService";
 import { LayoutService } from "../../../../src/services/foundations/layouts/layoutService";
+import type { FleetMember } from "../../../../src/models/fleets/fleetMember";
 import { MapOrchestrationService } from "../../../../src/services/orchestrations/maps/mapOrchestrationService";
 
 const capability = (key: string, nature: Capability["nature"], ring: Capability["ring"], companionOf?: string): Capability => ({
@@ -77,5 +78,28 @@ describe("MapOrchestrationService", () => {
         // then
         expect(sourceService.retrieveAllSources).toHaveBeenCalledWith(document);
         expect(actualFrontier).toEqual(layoutService.layOutFrontier(sources));
+    });
+
+    it("ShouldStandTheWatchedFleetBesideTheDocumentsSources", () => {
+        // given
+        const sources = [{ id: "skills:Skills", kind: "skills" as const, label: "Skills", ownerKey: "skills", nature: "Data" as const }];
+        const capabilityService: ICapabilityService = { retrieveAllCapabilities: vi.fn(() => []) };
+        const sourceService: ISourceService = { retrieveAllSources: vi.fn(() => sources) };
+        const layoutService = new LayoutService();
+        const service = new MapOrchestrationService(capabilityService, layoutService, sourceService);
+
+        const fleet: FleetMember[] = [
+            { id: "bigb", name: "Scout", url: "http://localhost:5101", primary: true, remote: false },
+            { id: "spark", name: "Ranger", url: "http://192.168.0.179:5101", primary: false, remote: true }
+        ];
+
+        // when
+        const actualFrontier = service.retrieveFrontier({ skills: "Skills" }, fleet);
+
+        // then
+        expect(actualFrontier).toEqual(layoutService.layOutFrontier([
+            ...sources,
+            { id: "fleet:spark", kind: "agent", label: "Ranger", ownerKey: "fleet", nature: "Direction", remote: true }
+        ]));
     });
 });
