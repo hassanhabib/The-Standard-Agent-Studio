@@ -293,7 +293,6 @@ export class RtsRenderer {
         // Going live starts the count over, so nothing simulated is ever shown beside a real run.
         if (view.live !== this.lastView.live) {
             this.stats = { out: 0, in: 0, total: 0, denied: 0, recent: [], window: [] };
-            this.liveQueue = [];
         }
 
         this.lastMap = map;
