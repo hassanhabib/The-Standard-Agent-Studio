@@ -17,6 +17,7 @@ interface TopHudProps {
     scenarios: string[];
     onScenario: (name: string) => void;
     simulate: boolean;
+    live: boolean;
     onSimulate: (simulate: boolean) => void;
     traffic: TrafficStats | null;
     muted: boolean;
@@ -33,7 +34,7 @@ function numberAt(value: unknown, key: string): number | undefined {
     return undefined;
 }
 
-export function TopHud({ document, map, crumbs, onCrumb, onOpen, onExport, onReset, scenarios, onScenario, simulate, onSimulate, traffic, muted, onMute }: TopHudProps) {
+export function TopHud({ document, map, crumbs, onCrumb, onOpen, onExport, onReset, scenarios, onScenario, simulate, live, onSimulate, traffic, muted, onMute }: TopHudProps) {
     const tier = map.readiness.highest;
     const maxCost = numberAt(document.budget, "maxCostUsd");
     const maxTurns = typeof document.maxTurns === "number" ? document.maxTurns : undefined;
@@ -65,7 +66,7 @@ export function TopHud({ document, map, crumbs, onCrumb, onOpen, onExport, onRes
                         <b className="in">▼ {traffic ? traffic.inboundPerSecond.toFixed(1) : "0.0"}/s</b>
                         {traffic && traffic.denied > 0 && <b className="denied">✕ {traffic.denied}</b>}
                     </span>
-                    <span className="live">{simulate ? (map.fogged ? "FOGGED" : "SIMULATED") : "PAUSED"}</span>
+                    <span className="live">{live ? "LIVE" : simulate ? (map.fogged ? "FOGGED" : "SIMULATED") : "PAUSED"}</span>
                 </div>
                 <div className="gauge turns">
                     <span>TURNS: 0 / {maxTurns ?? "default"}</span>

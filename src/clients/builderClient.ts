@@ -2,6 +2,7 @@
 // Copyright (c) Hassan Habib All rights reserved.
 // Licensed under the The Standard Software License (TSSL)
 // ---------------------------------------------------------------
+import { AgentHostBroker } from "../brokers/agentHosts/agentHostBroker";
 import { FileBroker } from "../brokers/files/fileBroker";
 import { ProfileBroker } from "../brokers/profiles/profileBroker";
 import { SchemaBroker } from "../brokers/schemas/schemaBroker";
@@ -13,6 +14,7 @@ import { CodeService } from "../services/foundations/codes/codeService";
 import { DocumentSerializationService } from "../services/foundations/documentSerializations/documentSerializationService";
 import { DocumentValidationService } from "../services/foundations/documentValidations/documentValidationService";
 import { DraftService } from "../services/foundations/drafts/draftService";
+import { RunService } from "../services/foundations/runs/runService";
 import { SourceService } from "../services/foundations/sources/sourceService";
 import { LayoutService } from "../services/foundations/layouts/layoutService";
 import { ReadinessService } from "../services/foundations/readiness/readinessService";
@@ -38,7 +40,7 @@ export function createStudioClient() {
         new CodeService(),
         new DraftService(new StorageBroker()));
 
-    return { studio, exchanges, files: new FileBroker(), schema: schemaBroker.selectAgentDocumentSchema() };
+    return { studio, exchanges, runs: new RunService(new AgentHostBroker()), files: new FileBroker(), schema: schemaBroker.selectAgentDocumentSchema() };
 }
 
 export type StudioClient = ReturnType<typeof createStudioClient>;

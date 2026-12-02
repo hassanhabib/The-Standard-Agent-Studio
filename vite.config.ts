@@ -20,9 +20,59 @@ const contentSecurityPolicy: Plugin = {
 
 // One build, two homes: relative asset paths let the same dist/ load from GitHub Pages
 // and from the Electron shell's file:// origin.
+// Agent hosts answer only their own origin, so in development the Studio reaches them through
+// its own: /agent-hosts goes to the http(s) host named in X-Agent-Host, nowhere else, and the
+// answer streams back frame by frame as the host writes it.
+const agentHosts: Plugin = {
+    name: "agent-hosts",
+    configureServer(server) {
+        server.middlewares.use("/agent-hosts", async (request, response) => {
+            const named = request.headers["x-agent-host"];
+            const host = (Array.isArray(named) ? named[0] : named ?? "").replace(/\/+$/, "");
+
+            if (!/^https?:\/\/[^\s/]+$/i.test(host)) {
+                response.statusCode = 400;
+                response.end("X-Agent-Host must name an http or https host");
+
+                return;
+            }
+
+            const chunks: Buffer[] = [];
+
+            for await (const chunk of request) {
+                chunks.push(chunk as Buffer);
+            }
+
+            try {
+                const answer = await fetch(host + (request.url ?? "/"), {
+                    method: request.method,
+                    headers: { "Content-Type": request.headers["content-type"] ?? "application/json" },
+                    body: request.method === "GET" || request.method === "HEAD" ? undefined : Buffer.concat(chunks)
+                });
+
+                response.statusCode = answer.status;
+                response.setHeader("Content-Type", answer.headers.get("content-type") ?? "text/plain");
+                response.setHeader("Cache-Control", "no-cache");
+
+                const reader = answer.body?.getReader();
+
+                for (let read = await reader?.read(); read && !read.done; read = await reader!.read()) {
+                    response.write(read.value);
+                }
+
+                response.end();
+            } catch (error) {
+                response.statusCode = 502;
+                response.end(`${host} did not answer: ${(error as Error).cause ?? (error as Error).message}`);
+            }
+        });
+    }
+};
+
 export default defineConfig({
     base: "./",
-    plugins: [react(), contentSecurityPolicy],
+    plugins: [react(), contentSecurityPolicy, agentHosts],
+    server: { host: true },
     test: {
         globals: true,
         environment: "node",

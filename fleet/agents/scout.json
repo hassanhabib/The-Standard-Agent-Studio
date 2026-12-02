@@ -1,0 +1,19 @@
+{
+  "name": "scout",
+  "brain": {
+    "apiUrl": "https://api.peerllm.com/v1/",
+    "apiKey": "${PEERLLM_API_KEY}",
+    "model": "${PEERLLM_MODEL}"
+  },
+  "knowledge": "Knowledge",
+  "ruleGate": [
+    "password"
+  ],
+  "ruleJudge": [
+    "as an AI"
+  ],
+  "redact": true,
+  "maxTurns": 4,
+  "telemetry": "scout",
+  "audit": "audit.jsonl"
+}

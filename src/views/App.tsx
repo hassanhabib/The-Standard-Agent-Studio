@@ -17,6 +17,7 @@ import { TriadDrawer } from "./ui/TriadDrawer";
 import type { TrafficStats } from "./engine/traffic";
 import { describeMissions } from "./game/missions";
 import { isMuted, play, setMuted } from "./game/sound";
+import { FleetPanel } from "./ui/FleetPanel";
 import { MissionTracker } from "./ui/MissionTracker";
 import { agentTemplates } from "../models/templates/agentTemplates";
 import { DepotDialog } from "./ui/DepotDialog";
@@ -34,7 +35,7 @@ configureAgentDocumentSchema(client.schema);
 const fileNames: Record<ExportFormat, string> = { json: "agent.json", yaml: "agent.yaml", csharp: "Agent.cs", python: "agent.py" };
 
 export function App() {
-    const { root, path, selectedKey, placingKey, draggingKey, simulate, setRoot, setCapability, replaceCurrent, openAgent, closeTo, select, startPlacing, setDragging, setSimulate,
+    const { root, path, selectedKey, placingKey, draggingKey, simulate, live, setLive, fleet, setFleet, setRoot, setCapability, replaceCurrent, openAgent, closeTo, select, startPlacing, setDragging, setSimulate,
         selectedSource, selectSource, appendEntry, removeEntry, layout, moveTo, resetLayout } = useStudioStore();
     const [depotDraft, setDepotDraft] = useState<"skills" | "mcp" | null>(null);
     const [notice, setNotice] = useState<string | null>(null);
@@ -61,7 +62,7 @@ export function App() {
     }, [notice]);
 
     const document = documentAt(root, path);
-    const map = useMemo(() => client.studio.describeMap(document), [document]);
+    const map = useMemo(() => client.studio.describeMap(document, fleet), [document, fleet]);
     const all = [map.hq, ...map.buildings];
     const selected = all.find(building => building.capability.key === selectedKey);
     const objectives = useMemo(() => describeMissions(map), [map]);
@@ -256,6 +257,7 @@ export function App() {
                     }
                 }}
                 simulate={simulate}
+                live={live}
                 onSimulate={setSimulate}
                 muted={muted}
                 onMute={value => { setMuted(value); setMutedState(value); }}
@@ -276,6 +278,7 @@ export function App() {
                         placingKey={placingKey}
                         draggingKey={draggingKey}
                         simulate={simulate}
+                        live={live}
                         selectedSource={selectedSource}
                         layout={here}
                         onSourceTap={selectSource}
@@ -299,6 +302,7 @@ export function App() {
                         }}
                         onTraffic={setTraffic} />
                     <MissionTracker objectives={objectives} />
+                    <FleetPanel fleet={fleet} map={map} live={live} runs={client.runs} onFleet={setFleet} onLive={setLive} />
                     {Object.keys(here).length > 0 && (
                         <button type="button" className="reset-layout" onClick={resetLayout} title="Put every building back where the layout places it">Reset layout</button>
                     )}
