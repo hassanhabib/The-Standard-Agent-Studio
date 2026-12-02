@@ -9,9 +9,6 @@
   "ruleGate": [
     "password"
   ],
-  "ruleJudge": [
-    "as an AI"
-  ],
   "redact": true,
   "maxTurns": 4,
   "telemetry": "scout",

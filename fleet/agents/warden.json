@@ -9,9 +9,6 @@
     "password",
     "secret"
   ],
-  "ruleJudge": [
-    "as an AI"
-  ],
   "redact": true,
   "maxTurns": 3,
   "telemetry": "warden",
