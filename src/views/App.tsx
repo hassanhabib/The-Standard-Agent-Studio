@@ -32,6 +32,14 @@ const repeatable = new Set(["skills", "mcp"]);
 const client = createStudioClient();
 configureAgentDocumentSchema(client.schema);
 
+// The draft is read once, before the first render, so the first save can never overwrite it
+// with the empty seed (React runs effects twice in development).
+const draft = client.exchanges.retrieveDraft();
+
+if (draft) {
+    useStudioStore.getState().setRoot(draft);
+}
+
 const fileNames: Record<ExportFormat, string> = { json: "agent.json", yaml: "agent.yaml", csharp: "Agent.cs", python: "agent.py" };
 
 export function App() {
@@ -40,14 +48,6 @@ export function App() {
     const [depotDraft, setDepotDraft] = useState<"skills" | "mcp" | null>(null);
     const [notice, setNotice] = useState<string | null>(null);
     const [traffic, setTraffic] = useState<TrafficStats | null>(null);
-
-    useEffect(() => {
-        const draft = client.exchanges.retrieveDraft();
-
-        if (draft) {
-            setRoot(draft);
-        }
-    }, [setRoot]);
 
     useEffect(() => client.exchanges.keepDraft(root), [root]);
 
