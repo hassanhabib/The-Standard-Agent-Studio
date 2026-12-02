@@ -43,7 +43,9 @@ export function TelemetryPanel({ traffic, document, map, onDocument, render, onS
                 {tab === "telemetry" && (
                     <div className="telemetry">
                         <h3>OPERATION TELEMETRY</h3>
-                        {map.fogged
+                        {traffic && !traffic.simulated
+                            ? <p className="hint">Live: every event below is a frame an agent host streamed, in the order its loop decided it.</p>
+                            : map.fogged
                             ? <p className="hint">Fog of war: build a Telemetry Radar or an Audit Archive to see the run move.</p>
                             : <p className="hint">Simulated turns, in the order the loop signals them. The Studio host replaces them with the real run.</p>}
                         <div className="traffic-totals">
