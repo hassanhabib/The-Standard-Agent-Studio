@@ -6,13 +6,14 @@ import type { AgentDocument } from "../../../models/documents/agentDocument";
 import type { Capability } from "../../../models/capabilities/capability";
 import type { Building, CapabilityState } from "../../../models/studios/studioMap";
 import type { ICapabilityService } from "../../foundations/capabilities/capabilityService";
-import type { PlacedSource } from "../../../models/frontiers/source";
+import type { FleetMember } from "../../../models/fleets/fleetMember";
+import type { PlacedSource, Source } from "../../../models/frontiers/source";
 import type { ISourceService } from "../../foundations/sources/sourceService";
 import type { ILayoutService } from "../../foundations/layouts/layoutService";
 
 export interface IMapOrchestrationService {
     retrieveAllBuildings(document: AgentDocument): Building[];
-    retrieveFrontier(document: AgentDocument): PlacedSource[];
+    retrieveFrontier(document: AgentDocument, fleet?: FleetMember[]): PlacedSource[];
 }
 
 export class MapOrchestrationService implements IMapOrchestrationService {
@@ -21,8 +22,14 @@ export class MapOrchestrationService implements IMapOrchestrationService {
         private readonly layoutService: ILayoutService,
         private readonly sourceService: ISourceService) { }
 
-    public retrieveFrontier(document: AgentDocument): PlacedSource[] {
-        return this.layoutService.layOutFrontier(this.sourceService.retrieveAllSources(document));
+    // The agents the Studio watches run beside the one it designs: every member but the primary
+    // stands with the fleet, so their real runs have a place on the same map.
+    public retrieveFrontier(document: AgentDocument, fleet: FleetMember[] = []): PlacedSource[] {
+        const watched: Source[] = fleet
+            .filter(member => !member.primary)
+            .map(member => ({ id: `fleet:${member.id}`, kind: "agent", label: member.name, ownerKey: "fleet", nature: "Direction", remote: member.remote }));
+
+        return this.layoutService.layOutFrontier([...this.sourceService.retrieveAllSources(document), ...watched]);
     }
 
     public retrieveAllBuildings(document: AgentDocument): Building[] {
