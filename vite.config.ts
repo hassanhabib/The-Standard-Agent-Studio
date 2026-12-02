@@ -9,13 +9,15 @@ import type { Plugin } from "vite";
 
 // The built page loads nothing but itself. The schema validator compiles its checks at run time,
 // hence 'unsafe-eval'; the dev server's hot reload needs inline scripts, so the policy is
-// written into the build only.
+// written into the build only. It connects to the agent hosts the person watches, wherever
+// they are, hence connect-src over http and https; the renderer decodes textures in a worker
+// it builds from a blob.
 const contentSecurityPolicy: Plugin = {
     name: "content-security-policy",
     apply: "build",
     transformIndexHtml: html => html.replace(
         "<meta charset=\"UTF-8\" />",
-        "<meta charset=\"UTF-8\" />\n    <meta http-equiv=\"Content-Security-Policy\" content=\"default-src 'self'; script-src 'self' 'unsafe-eval'; style-src 'self' 'unsafe-inline'; img-src 'self' data:\" />")
+        "<meta charset=\"UTF-8\" />\n    <meta http-equiv=\"Content-Security-Policy\" content=\"default-src 'self'; script-src 'self' 'unsafe-eval'; style-src 'self' 'unsafe-inline'; img-src 'self' data:; connect-src 'self' http: https:; worker-src 'self' blob:\" />")
 };
 
 // One build, two homes: relative asset paths let the same dist/ load from GitHub Pages
