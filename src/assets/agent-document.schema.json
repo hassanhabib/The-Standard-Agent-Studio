@@ -450,7 +450,7 @@
       ]
     },
     "ruleJudge": {
-      "description": "Patterns the judge rejects without a model.",
+      "description": "Patterns every answer must contain; a draft missing one is sent back without a model.",
       "anyOf": [
         {
           "type": "array",
@@ -462,7 +462,7 @@
       ],
       "examples": [
         [
-          "as an AI"
+          "Sources:"
         ]
       ]
     },
