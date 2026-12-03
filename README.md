@@ -89,8 +89,11 @@ How the Studio reaches a host depends on where it runs:
 | Desktop app | The desktop shell, from its own process | Nothing |
 | Web build (GitHub Pages) | The browser, straight to the host | `Host:Cors:Origins` naming the page's origin, and `https` when the page is served over `https` |
 
-[fleet/](fleet/README.md) runs agents in containers, one agent per container, for a fleet to
-watch on one machine or across a network.
+A fleet to watch comes from The Standard Agent's own
+[fleet](https://github.com/hassanhabib/The-Standard-Agent/tree/main/fleet): the published host
+image, one agent per container, and one compose file that brings up `scout`, `ranger` and
+`warden` on ports 5101 to 5103, or any number of copies of one agent. Watch each one here by its
+address, such as `http://<machine>:5101`.
 
 ## Web and desktop
 
