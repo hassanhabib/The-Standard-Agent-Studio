@@ -30,7 +30,23 @@ describe("PlayTest", () => {
         // then
         expect(actualNotice).toEqual(
             "Play / Test: 2 of 4 agents answered a real run; the Live Fleet says why the others did not. " +
+            "1 failed: Down. " +
             "The judge turned down 1 final answer: check that agent's ruleJudge patterns.");
+    });
+
+    it("ShouldSayWhyTheRunsThatFailedFailed", () => {
+        // given
+        const reason = "The brain answered 502 Bad Gateway. It is running but failed this request: try again, or check the provider.";
+        const failed: MemberStatus = { state: "failed", text: reason };
+        const statuses = [failed, { ...failed }, answered("accepted")];
+
+        // when
+        const actualNotice = describePlayTest(3, statuses);
+
+        // then
+        expect(actualNotice).toEqual(
+            "Play / Test: 1 of 3 agents answered a real run; the Live Fleet says why the others did not. " +
+            `2 failed: ${reason}`);
     });
 
     it("ShouldSpeakOfOneAgentInTheSingular", () => {
