@@ -26,6 +26,7 @@ export interface RendererView {
     placingKey: string | null;
     selectedSource: string | null;
     simulate: boolean;
+    live: boolean;
 }
 
 const squash = 0.55;
@@ -178,7 +179,9 @@ export class RtsRenderer {
     private flakes: { particle: Particle; speed: number; drift: number }[] = [];
     private readonly simulator = new TrafficSimulator();
     private lastMap: StudioMap | null = null;
-    private lastView: RendererView = { selectedKey: null, placingKey: null, selectedSource: null, simulate: true };
+    private lastView: RendererView = { selectedKey: null, placingKey: null, selectedSource: null, simulate: true, live: false };
+    private liveQueue: TrafficEvent[] = [];
+    private liveClock = 0;
     private previousSources = new Map<string, { x: number; y: number; ownerKey: string }>();
     private placeGlows = new Map<string, Sprite>();
     private placeLabels = new Map<string, Container>();
@@ -276,11 +279,22 @@ export class RtsRenderer {
         });
     }
 
+    // Real frames, drawn in the order the host streamed them; a burst is spaced out so each
+    // decision can be seen leaving, never reordered and never dropped.
+    public pushLive(events: TrafficEvent[]): void {
+        this.liveQueue.push(...events);
+    }
+
     public attachMinimap(canvas: HTMLCanvasElement | null): void {
         this.minimap = canvas;
     }
 
     public render(map: StudioMap, view: RendererView): void {
+        // Going live starts the count over, so nothing simulated is ever shown beside a real run.
+        if (view.live !== this.lastView.live) {
+            this.stats = { out: 0, in: 0, total: 0, denied: 0, recent: [], window: [] };
+        }
+
         this.lastMap = map;
         this.lastView = view;
 
@@ -1091,7 +1105,23 @@ export class RtsRenderer {
         const seconds = this.elapsed / 1000;
         const pulse = (Math.sin(this.elapsed / 650) + 1) / 2;
 
-        if (this.lastView.simulate && !this.lastMap?.fogged) {
+        if (this.lastView.live) {
+            this.liveClock += dt;
+
+            // A lone frame waits a beat so it reads as its own decision; a backlog - a fleet
+            // answering at once - drains faster the longer it grows, so the map never trails the
+            // runs by more than about a second.
+            const spacing = Math.max(16, 180 / Math.max(1, this.liveQueue.length / 2));
+
+            while (this.liveQueue.length > 0 && this.liveClock >= spacing) {
+                this.liveClock -= spacing;
+                this.launch(this.liveQueue.shift()!);
+            }
+
+            if (this.liveQueue.length === 0) {
+                this.liveClock = Math.min(this.liveClock, spacing);
+            }
+        } else if (this.lastView.simulate && !this.lastMap?.fogged) {
             for (const event of this.simulator.tick(dt)) {
                 this.launch(event);
             }
@@ -1653,7 +1683,7 @@ export class RtsRenderer {
         const inbound = this.stats.window.filter(entry => entry.direction === "in").length / 3;
 
         this.callbacks.onTraffic({
-            simulated: true,
+            simulated: !this.lastView.live,
             outboundPerSecond: outbound,
             inboundPerSecond: inbound,
             total: this.stats.total,

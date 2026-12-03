@@ -625,3 +625,23 @@ input[type="text"], input[type="number"], input[type="search"], select, textarea
 .unit:not(.online), .unit.online.repeatable, .ignite { cursor: grab; }
 .unit.online:not(.repeatable) { cursor: pointer; }
 .unit.repeatable.online::after { display: none; }
+
+.fleet-panel { position: absolute; top: 12px; right: 12px; z-index: 3; width: 340px; max-height: calc(100% - 24px); display: flex; flex-direction: column; border-radius: 10px; background: rgba(9, 13, 18, 0.9); border: 1px solid #263040; box-shadow: 0 10px 30px rgba(0,0,0,.5); backdrop-filter: blur(6px); overflow: hidden; }
+.fleet-head { display: flex; justify-content: space-between; width: 100%; border: none; border-radius: 0; background: linear-gradient(90deg, rgba(64,196,255,.16), transparent); font-size: 11px; font-weight: 800; letter-spacing: .24em; padding: 8px 12px; }
+.fleet-count { color: var(--direction); letter-spacing: .04em; }
+.fleet-body { padding: 8px 10px 10px; display: flex; flex-direction: column; gap: 8px; overflow-y: auto; }
+.fleet-body ul { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 6px; }
+.fleet-member { padding: 6px 8px; border-radius: 6px; background: rgba(255,255,255,.03); border-left: 3px solid #4b5563; font-size: 12px; }
+.fleet-member.alive, .fleet-member.answered { border-left-color: var(--decision); }
+.fleet-member.running { border-left-color: var(--direction); }
+.fleet-member.down, .fleet-member.failed { border-left-color: #ff5252; }
+.fleet-member-head { display: flex; align-items: center; gap: 6px; }
+.fleet-member-head b { flex: 1; }
+.fleet-member-head .icon { padding: 0 6px; }
+.fleet-tag { font-size: 10px; letter-spacing: .1em; text-transform: uppercase; color: #b8c7ff; }
+.fleet-state { font-size: 10px; letter-spacing: .1em; text-transform: uppercase; color: var(--muted); }
+.fleet-member code { color: var(--muted); font-size: 11px; }
+.fleet-answer { margin: 4px 0 0; color: #dfe6ee; white-space: pre-wrap; max-height: 90px; overflow-y: auto; }
+.fleet-add, .fleet-prompt { display: flex; gap: 6px; }
+.fleet-add input { min-width: 0; flex: 1; }
+.fleet-prompt textarea { flex: 1; resize: vertical; font: inherit; font-size: 12px; background: #121820; color: #e7edf5; border: 1px solid #2b3038; border-radius: 6px; padding: 6px; }

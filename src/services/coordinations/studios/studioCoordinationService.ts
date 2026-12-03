@@ -2,13 +2,14 @@
 // Copyright (c) Hassan Habib All rights reserved.
 // Licensed under the The Standard Software License (TSSL)
 // ---------------------------------------------------------------
+import type { FleetMember } from "../../../models/fleets/fleetMember";
 import type { AgentDocument } from "../../../models/documents/agentDocument";
 import type { Building, CapabilityState, StudioMap } from "../../../models/studios/studioMap";
 import type { IAssessmentOrchestrationService } from "../../orchestrations/assessments/assessmentOrchestrationService";
 import type { IMapOrchestrationService } from "../../orchestrations/maps/mapOrchestrationService";
 
 export interface IStudioCoordinationService {
-    describeMap(document: AgentDocument): StudioMap;
+    describeMap(document: AgentDocument, fleet?: FleetMember[]): StudioMap;
 }
 
 export class StudioCoordinationService implements IStudioCoordinationService {
@@ -16,7 +17,7 @@ export class StudioCoordinationService implements IStudioCoordinationService {
         private readonly mapOrchestrationService: IMapOrchestrationService,
         private readonly assessmentOrchestrationService: IAssessmentOrchestrationService) { }
 
-    public describeMap(document: AgentDocument): StudioMap {
+    public describeMap(document: AgentDocument, fleet: FleetMember[] = []): StudioMap {
         const assessment = this.assessmentOrchestrationService.assessDocument(document);
         const withIssues = <T extends CapabilityState>(state: T): T => ({
             ...state,
@@ -37,7 +38,7 @@ export class StudioCoordinationService implements IStudioCoordinationService {
             issues: assessment.issues,
             readiness: assessment.readiness,
             fogged: !seen,
-            sources: this.mapOrchestrationService.retrieveFrontier(document)
+            sources: this.mapOrchestrationService.retrieveFrontier(document, fleet)
         };
     }
 }

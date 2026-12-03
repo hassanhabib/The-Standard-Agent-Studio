@@ -1,7 +1,7 @@
-# The Standard Agent Visual Builder
+# The Standard Agent Studio
 
-[![Build](https://github.com/hassanhabib/The-Standard-Agent-Visual-Builder/actions/workflows/build.yml/badge.svg)](https://github.com/hassanhabib/The-Standard-Agent-Visual-Builder/actions/workflows/build.yml)
-[![Schema Drift](https://github.com/hassanhabib/The-Standard-Agent-Visual-Builder/actions/workflows/schema-drift.yml/badge.svg)](https://github.com/hassanhabib/The-Standard-Agent-Visual-Builder/actions/workflows/schema-drift.yml)
+[![Build](https://github.com/hassanhabib/The-Standard-Agent-Studio/actions/workflows/build.yml/badge.svg)](https://github.com/hassanhabib/The-Standard-Agent-Studio/actions/workflows/build.yml)
+[![Schema Drift](https://github.com/hassanhabib/The-Standard-Agent-Studio/actions/workflows/schema-drift.yml/badge.svg)](https://github.com/hassanhabib/The-Standard-Agent-Studio/actions/workflows/schema-drift.yml)
 [![The Standard - COMPLIANT](https://img.shields.io/badge/The_Standard-COMPLIANT-2ea44f)](https://github.com/hassanhabib/The-Standard)
 
 Build an agent on [The Standard Agent Framework](https://github.com/hassanhabib/The-Standard-Agent) by
@@ -66,6 +66,31 @@ The bar above the anatomy shows which conformance profiles (**Core**, **Reliable
 **Critical**) the configuration reaches. It is a hint drawn from configuration only. The
 [conformance runner](https://github.com/hassanhabib/The-Standard-Agent#conformance) is the authority
 that certifies a profile.
+
+## Live runs
+
+The map plays simulated turns until it watches real agents. The **Live Fleet** panel watches
+agent hosts (`Standard.Agents.Host`, which streams every run with its signals) and draws their
+real runs on the map as the hosts stream them. Nothing in a live run is made up.
+
+- **Watch** a host by name and address. The first one is **this map**: its runs move through
+  the buildings of the agent you are designing, so load the same agent document the host runs.
+  Every other host stands with the fleet beyond the walls; choose its tag to make it this map.
+- **Run on all** sends one prompt to every watched agent at once.
+- **The command box** under the telemetry runs a prompt on this map's agent.
+- **Play / Test** checks every host's heartbeat, runs one real prompt on each, and says how
+  many answered.
+
+How the Studio reaches a host depends on where it runs:
+
+| Studio | Reaches a host through | The host needs |
+|---|---|---|
+| `npm run dev` | The dev server, which forwards `/agent-hosts` to the host | Nothing |
+| Desktop app | The desktop shell, from its own process | Nothing |
+| Web build (GitHub Pages) | The browser, straight to the host | `Host:Cors:Origins` naming the page's origin, and `https` when the page is served over `https` |
+
+[fleet/](fleet/README.md) runs agents in containers, one agent per container, for a fleet to
+watch on one machine or across a network.
 
 ## Web and desktop
 

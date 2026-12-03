@@ -9,6 +9,7 @@ import type { StudioMap } from "../../models/studios/studioMap";
 import { play } from "../game/sound";
 import { RtsRenderer } from "../engine/rtsRenderer";
 import type { TrafficStats } from "../engine/traffic";
+import { onLive } from "../state/liveBus";
 
 interface MapViewProps {
     map: StudioMap;
@@ -16,6 +17,7 @@ interface MapViewProps {
     placingKey: string | null;
     draggingKey: string | null;
     simulate: boolean;
+    live: boolean;
     selectedSource: string | null;
     layout: Record<string, { x: number; y: number }>;
     onSourceTap: (id: string) => void;
@@ -47,17 +49,17 @@ function arrange(map: StudioMap, layout: Record<string, { x: number; y: number }
 }
 
 export function MapView(props: MapViewProps) {
-    const { selectedKey, placingKey, simulate, selectedSource, layout } = props;
+    const { selectedKey, placingKey, simulate, live, selectedSource, layout } = props;
     const map = useMemo(() => arrange(props.map, layout), [props.map, layout]);
     const host = useRef<HTMLDivElement>(null);
     const minimap = useRef<HTMLCanvasElement>(null);
     const renderer = useRef<RtsRenderer | null>(null);
     const handlers = useRef(props);
-    const latest = useRef({ map, selectedKey, placingKey, selectedSource, simulate });
+    const latest = useRef({ map, selectedKey, placingKey, selectedSource, simulate, live });
     const lastSector = useRef<Sector | "Centre">("Centre");
     const snapped = useRef(false);
     handlers.current = props;
-    latest.current = { map, selectedKey, placingKey, selectedSource, simulate };
+    latest.current = { map, selectedKey, placingKey, selectedSource, simulate, live };
 
     useEffect(() => {
         const created = new RtsRenderer({
@@ -85,8 +87,10 @@ export function MapView(props: MapViewProps) {
     }, []);
 
     useEffect(() => {
-        renderer.current?.render(map, { selectedKey, placingKey, selectedSource, simulate });
-    }, [map, selectedKey, placingKey, selectedSource, simulate]);
+        renderer.current?.render(map, { selectedKey, placingKey, selectedSource, simulate, live });
+    }, [map, selectedKey, placingKey, selectedSource, simulate, live]);
+
+    useEffect(() => onLive(events => renderer.current?.pushLive(events)), []);
 
     // The carried building: a ghost while it is over the map, a build or a refusal where it lands.
     useEffect(() => onCarry(({ key, clientX, clientY, phase }) => {

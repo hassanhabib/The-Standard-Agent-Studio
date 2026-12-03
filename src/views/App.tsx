@@ -17,6 +17,8 @@ import { TriadDrawer } from "./ui/TriadDrawer";
 import type { TrafficStats } from "./engine/traffic";
 import { describeMissions } from "./game/missions";
 import { isMuted, play, setMuted } from "./game/sound";
+import { FleetPanel } from "./ui/FleetPanel";
+import { checkMember, runMember, useFleetRuns } from "./state/useFleetRuns";
 import { MissionTracker } from "./ui/MissionTracker";
 import { agentTemplates } from "../models/templates/agentTemplates";
 import { DepotDialog } from "./ui/DepotDialog";
@@ -31,22 +33,23 @@ const repeatable = new Set(["skills", "mcp"]);
 const client = createStudioClient();
 configureAgentDocumentSchema(client.schema);
 
+// The draft is read once, before the first render, so the first save can never overwrite it
+// with the empty seed (React runs effects twice in development).
+const draft = client.exchanges.retrieveDraft();
+
+if (draft) {
+    useStudioStore.getState().setRoot(draft);
+}
+
 const fileNames: Record<ExportFormat, string> = { json: "agent.json", yaml: "agent.yaml", csharp: "Agent.cs", python: "agent.py" };
 
 export function App() {
-    const { root, path, selectedKey, placingKey, draggingKey, simulate, setRoot, setCapability, replaceCurrent, openAgent, closeTo, select, startPlacing, setDragging, setSimulate,
+    const { root, path, selectedKey, placingKey, draggingKey, simulate, live, setLive, fleet, setFleet, setRoot, setCapability, replaceCurrent, openAgent, closeTo, select, startPlacing, setDragging, setSimulate,
         selectedSource, selectSource, appendEntry, removeEntry, layout, moveTo, resetLayout } = useStudioStore();
     const [depotDraft, setDepotDraft] = useState<"skills" | "mcp" | null>(null);
     const [notice, setNotice] = useState<string | null>(null);
     const [traffic, setTraffic] = useState<TrafficStats | null>(null);
-
-    useEffect(() => {
-        const draft = client.exchanges.retrieveDraft();
-
-        if (draft) {
-            setRoot(draft);
-        }
-    }, [setRoot]);
+    const [testing, setTesting] = useState(false);
 
     useEffect(() => client.exchanges.keepDraft(root), [root]);
 
@@ -61,8 +64,34 @@ export function App() {
     }, [notice]);
 
     const document = documentAt(root, path);
-    const map = useMemo(() => client.studio.describeMap(document), [document]);
+    const map = useMemo(() => client.studio.describeMap(document, fleet), [document, fleet]);
     const all = [map.hq, ...map.buildings];
+    const latestMap = useRef(map);
+    latestMap.current = map;
+    const primary = fleet.find(member => member.primary) ?? null;
+
+    // The command box: one real run on the agent this map designs.
+    const command = (prompt: string) => {
+        if (!primary || !prompt.trim()) {
+            return;
+        }
+
+        setLive(true);
+        void runMember(client.runs, primary, prompt, () => latestMap.current);
+    };
+
+    // Play / Test: every watched agent is checked for a heartbeat, then asked one real prompt,
+    // and the Studio says how many answered.
+    const playTest = async () => {
+        setTesting(true);
+        setLive(true);
+        await Promise.all(fleet.map(member => checkMember(client.runs, member)));
+        const alive = fleet.filter(member => useFleetRuns.getState().statuses[member.id]?.state === "alive");
+        await Promise.all(alive.map(member => runMember(client.runs, member, "Reply with one word: ready.", () => latestMap.current)));
+        const answered = alive.filter(member => useFleetRuns.getState().statuses[member.id]?.state === "answered").length;
+        setTesting(false);
+        setNotice(`Play / Test: ${answered} of ${fleet.length} ${fleet.length === 1 ? "agent" : "agents"} answered a real run${answered < fleet.length ? "; the Live Fleet says why the others did not" : ""}.`);
+    };
     const selected = all.find(building => building.capability.key === selectedKey);
     const objectives = useMemo(() => describeMissions(map), [map]);
     const [banner, setBanner] = useState<{ title: string; sub: string; key: number } | null>(null);
@@ -256,10 +285,14 @@ export function App() {
                     }
                 }}
                 simulate={simulate}
+                live={live}
                 onSimulate={setSimulate}
                 muted={muted}
                 onMute={value => { setMuted(value); setMutedState(value); }}
-                traffic={traffic} />
+                traffic={traffic}
+                fleetSize={fleet.length}
+                testing={testing}
+                onPlay={() => void playTest()} />
 
             {unknownKeys.length > 0 && (
                 <div className="banner" role="alert">
@@ -276,6 +309,7 @@ export function App() {
                         placingKey={placingKey}
                         draggingKey={draggingKey}
                         simulate={simulate}
+                        live={live}
                         selectedSource={selectedSource}
                         layout={here}
                         onSourceTap={selectSource}
@@ -299,6 +333,7 @@ export function App() {
                         }}
                         onTraffic={setTraffic} />
                     <MissionTracker objectives={objectives} />
+                    <FleetPanel fleet={fleet} map={map} live={live} runs={client.runs} onFleet={setFleet} onLive={setLive} />
                     {Object.keys(here).length > 0 && (
                         <button type="button" className="reset-layout" onClick={resetLayout} title="Put every building back where the layout places it">Reset layout</button>
                     )}
@@ -350,7 +385,9 @@ export function App() {
                     map={map}
                     onDocument={replaceCurrent}
                     render={format => client.exchanges.exportDocument(root, format)}
-                    onSave={save} />
+                    onSave={save}
+                    commandTarget={primary?.name ?? null}
+                    onCommand={command} />
             </main>
 
             {notice && <div className="notice" role="status" onClick={() => setNotice(null)}>{notice}</div>}

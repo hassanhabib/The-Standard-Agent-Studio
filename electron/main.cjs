@@ -4,7 +4,8 @@
 // ---------------------------------------------------------------
 
 // The desktop shell: the very same build the web serves, in a window, with native open and
-// save dialogs instead of a file picker and a download. Nothing else is different.
+// save dialogs instead of a file picker and a download, and agent hosts reached from this
+// process, where no origin applies, so the app watches any host the machine can reach.
 const { app, BrowserWindow, dialog, ipcMain, shell } = require("electron");
 const fs = require("node:fs/promises");
 const path = require("node:path");
@@ -15,7 +16,7 @@ function createWindow() {
         height: 920,
         minWidth: 900,
         minHeight: 600,
-        title: "Standard Agent Visual Builder",
+        title: "Standard Agent Studio",
         webPreferences: {
             preload: path.join(__dirname, "preload.cjs"),
             contextIsolation: true,
@@ -69,6 +70,41 @@ ipcMain.handle("document:save", async (event, suggestedName, text) => {
     await fs.writeFile(result.filePath, String(text), "utf8");
 
     return true;
+});
+
+// The two routes of an agent host the Studio uses, on http or https hosts, and nothing else:
+// the page names a host, never an arbitrary address on it.
+const hostRoutes = new Set(["GET /api/home", "POST /api/V1/agents/streams"]);
+
+ipcMain.on("agentHost:request", async (event, id, request) => {
+    const send = message => !event.sender.isDestroyed() && event.sender.send(`agentHost:${id}`, message);
+    const hostUrl = String(request?.hostUrl ?? "").replace(/\/+$/, "");
+
+    if (!/^https?:\/\/[^\s/]+$/i.test(hostUrl) || !hostRoutes.has(`${request.method} ${request.path}`)) {
+        send({ kind: "error", message: "The Studio reaches only an agent host's heartbeat and run stream." });
+
+        return;
+    }
+
+    try {
+        const response = await fetch(hostUrl + request.path, {
+            method: request.method,
+            headers: { "Content-Type": "application/json" },
+            body: request.method === "POST" ? String(request.body ?? "") : undefined
+        });
+
+        send({ kind: "status", status: response.status });
+        const reader = response.body.getReader();
+        const decoder = new TextDecoder();
+
+        for (let read = await reader.read(); !read.done; read = await reader.read()) {
+            send({ kind: "chunk", text: decoder.decode(read.value, { stream: true }) });
+        }
+
+        send({ kind: "end" });
+    } catch (error) {
+        send({ kind: "error", message: `${hostUrl} did not answer: ${error.cause?.message ?? error.message}` });
+    }
 });
 
 app.whenReady().then(() => {
