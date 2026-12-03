@@ -34,6 +34,32 @@ const collect = async (events: AsyncGenerator<RunEvent>): Promise<RunEvent[]> =>
 };
 
 describe("RunService", () => {
+    it("ShouldReadTheErrorFrameThatEndsAFaultedRunAsync", async () => {
+        // given
+        const broker: IAgentHostBroker = {
+            postStreamAsync: vi.fn().mockResolvedValue(responseOf(
+                "event: Thinking\ndata: FINAL:\n\n",
+                "event: Error\ndata: The brain answered 502 Bad Gateway.\n"
+                    + "failure: {\"category\":\"Dependency\",\"code\":\"dependency_failed\",\"message\":\"The brain answered 502 Bad Gateway.\"}\n\n")),
+            getHeartbeatAsync: vi.fn()
+        };
+
+        const service = new RunService(broker);
+
+        // when
+        const actualEvents = await collect(service.streamRunAsync(member, "hello"));
+
+        // then
+        expect(actualEvents).toEqual([
+            { type: "Thinking", content: "FINAL:" },
+            {
+                type: "Error",
+                content: "The brain answered 502 Bad Gateway.",
+                failure: { category: "Dependency", code: "dependency_failed", message: "The brain answered 502 Bad Gateway." }
+            }
+        ]);
+    });
+
     it("ShouldStreamTheRunFrameByFrameWithItsSignalsAsync", async () => {
         // given
         const broker: IAgentHostBroker = {
