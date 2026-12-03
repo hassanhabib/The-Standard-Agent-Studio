@@ -14,6 +14,7 @@ export type MemberState = "unknown" | "alive" | "down" | "running" | "answered" 
 export interface MemberStatus {
     state: MemberState;
     text: string;
+    judge?: "accepted" | "rejected";
 }
 
 interface FleetRunsState {
