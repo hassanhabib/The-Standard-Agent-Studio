@@ -54,10 +54,17 @@ export async function runMember(runs: IRunService, member: FleetMember, prompt: 
     report(member.id, { state: "running", text: "Running…" });
     emitLive(traffic.beginRun(member, mapOf(), prompt));
     let answer = "";
+    let judge: MemberStatus["judge"];
 
     try {
         for await (const event of runs.streamRunAsync(member, prompt)) {
             emitLive(traffic.translate(member, event, mapOf()));
+
+            if (event.signal?.kind === "JudgeAccepted") {
+                judge = "accepted";
+            } else if (event.signal?.kind === "JudgeRejected") {
+                judge = "rejected";
+            }
 
             if (event.type === "Response") {
                 answer += event.content;
@@ -65,7 +72,7 @@ export async function runMember(runs: IRunService, member: FleetMember, prompt: 
         }
 
         const text = answer || "The run ended without an answer.";
-        report(member.id, { state: "answered", text });
+        report(member.id, { state: "answered", text, judge });
 
         return text;
     } catch (error) {
