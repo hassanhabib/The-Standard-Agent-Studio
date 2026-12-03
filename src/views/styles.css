@@ -410,7 +410,6 @@ input[type="text"], input[type="number"], input[type="search"], select, textarea
 .hud-centre { gap: 8px; min-width: 0; }
 .gauge { min-width: 0; }
 .gauge:not(.traffic):not(.turns) { min-width: 170px; }
-@media (max-width: 1500px) { .hud { flex-wrap: wrap; } }
 .armory { overflow: hidden; }
 .armory > .tiers { flex: 1 1 0; min-height: 120px; overflow: auto; padding-right: 2px; scrollbar-width: thin; }
 .armory > .dossier { position: static; margin-top: 0; box-shadow: none; }
@@ -645,3 +644,14 @@ input[type="text"], input[type="number"], input[type="search"], select, textarea
 .fleet-add, .fleet-prompt { display: flex; gap: 6px; }
 .fleet-add input { min-width: 0; flex: 1; }
 .fleet-prompt textarea { flex: 1; resize: vertical; font: inherit; font-size: 12px; background: #121820; color: #e7edf5; border: 1px solid #2b3038; border-radius: 6px; padding: 6px; }
+
+/* ---- The top HUD never lets a gauge spill into its neighbours: each gauge is as wide as its
+   reading, and when the three sides do not fit on one line the buttons move to a second line,
+   kept to the right. ---- */
+.hud { flex-wrap: wrap; row-gap: 6px; }
+@media (min-width: 721px) {
+    .hud-left { flex: none; }
+    .hud-centre { flex: 1 0 auto; }
+    .hud .gauge { flex: none; min-width: max-content; }
+    .hud-right { margin-left: auto; }
+}
