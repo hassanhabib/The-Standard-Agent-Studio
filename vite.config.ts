@@ -11,13 +11,14 @@ import type { Plugin } from "vite";
 // hence 'unsafe-eval'; the dev server's hot reload needs inline scripts, so the policy is
 // written into the build only. It connects to the agent hosts the person watches, wherever
 // they are, hence connect-src over http and https; the renderer decodes textures in a worker
-// it builds from a blob.
+// it builds from a blob, after that worker checks it can decode by fetching a one-pixel data:
+// image, hence data: too.
 const contentSecurityPolicy: Plugin = {
     name: "content-security-policy",
     apply: "build",
     transformIndexHtml: html => html.replace(
         "<meta charset=\"UTF-8\" />",
-        "<meta charset=\"UTF-8\" />\n    <meta http-equiv=\"Content-Security-Policy\" content=\"default-src 'self'; script-src 'self' 'unsafe-eval'; style-src 'self' 'unsafe-inline'; img-src 'self' data:; connect-src 'self' http: https:; worker-src 'self' blob:\" />")
+        "<meta charset=\"UTF-8\" />\n    <meta http-equiv=\"Content-Security-Policy\" content=\"default-src 'self'; script-src 'self' 'unsafe-eval'; style-src 'self' 'unsafe-inline'; img-src 'self' data:; connect-src 'self' http: https: data:; worker-src 'self' blob:\" />")
 };
 
 // One build, two homes: relative asset paths let the same dist/ load from GitHub Pages
