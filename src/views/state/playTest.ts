@@ -15,10 +15,18 @@ export function describePlayTest(fleetSize: number, statuses: MemberStatus[]): s
     const rejected = statuses.filter(status => status.state === "answered" && status.judge === "rejected").length;
     const agents = fleetSize === 1 ? "agent" : "agents";
     const missing = answered < fleetSize ? "; the Live Fleet says why the others did not" : "";
+    const failed = statuses.filter(status => status.state === "failed");
+
+    // Why the failed runs failed, each reason once: the host's own words, such as the brain's
+    // 502, so the notice alone says what went wrong.
+    const reasons = [...new Set(failed.map(status => status.text.trim()).filter(text => text.length > 0))]
+        .map(reason => /[.!?]$/.test(reason) ? reason : `${reason}.`);
+
+    const failures = reasons.length ? ` ${failed.length} failed: ${reasons.join(" ")}` : "";
 
     const judged = rejected
         ? ` The judge turned down ${rejected} final ${rejected === 1 ? "answer: check that agent's" : "answers: check those agents'"} ruleJudge patterns.`
         : "";
 
-    return `Play / Test: ${answered} of ${fleetSize} ${agents} answered a real run${missing}.${judged}`;
+    return `Play / Test: ${answered} of ${fleetSize} ${agents} answered a real run${missing}.${failures}${judged}`;
 }

@@ -11,7 +11,7 @@ import type { StudioMap } from "../../models/studios/studioMap";
 export type SignalKind =
     | "Prompt" | "Recalled" | "ToolsOffered" | "GateAccepted" | "GateRefused" | "Redacted"
     | "Thinking" | "JudgeAccepted" | "JudgeRejected" | "ContractRejected" | "ToolDenied"
-    | "ApprovalRequired" | "ToolStarted" | "ToolCompleted" | "BudgetExceeded" | "Recorded" | "Handoff" | "Response";
+    | "ApprovalRequired" | "ToolStarted" | "ToolCompleted" | "BudgetExceeded" | "Recorded" | "Handoff" | "Response" | "RunFailed";
 
 export interface TrafficEvent {
     kind: SignalKind;

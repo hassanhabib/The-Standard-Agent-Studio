@@ -73,4 +73,28 @@ describe("LiveTraffic", () => {
             ["Response", "source:fleet:spark", "operator", false, "Ranger: refused"]
         ]);
     });
+
+    it("ShouldDrawAFaultedRunAsARefusalFromTheModelWithItsReason", () => {
+        // given
+        const traffic = new LiveTraffic();
+
+        const error: RunEvent = {
+            type: "Error",
+            content: "The brain answered 502 Bad Gateway.",
+            failure: { category: "Dependency", code: "dependency_failed", message: "The brain answered 502 Bad Gateway." }
+        };
+
+        // when
+        const actualPrimary = traffic.translate(primary, error, map);
+        const actualAlly = traffic.translate(ally, error, map);
+
+        // then
+        expect(actualPrimary.map(event => [event.kind, event.from, event.to, event.denied ?? false, event.label])).toEqual([
+            ["RunFailed", "source:model:LLooMA2.0 · api.peerllm.com", "hq", true, "Run failed: The brain answered 502 Bad Gateway."]
+        ]);
+
+        expect(actualAlly.map(event => [event.kind, event.from, event.to, event.denied ?? false, event.label])).toEqual([
+            ["RunFailed", "source:fleet:spark", "source:fleet:spark", true, "Ranger: run failed: The brain answered 502 Bad Gateway."]
+        ]);
+    });
 });
