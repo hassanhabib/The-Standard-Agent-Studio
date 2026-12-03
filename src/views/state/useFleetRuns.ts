@@ -55,6 +55,7 @@ export async function runMember(runs: IRunService, member: FleetMember, prompt: 
     emitLive(traffic.beginRun(member, mapOf(), prompt));
     let answer = "";
     let judge: MemberStatus["judge"];
+    let failure = "";
 
     try {
         for await (const event of runs.streamRunAsync(member, prompt)) {
@@ -69,6 +70,18 @@ export async function runMember(runs: IRunService, member: FleetMember, prompt: 
             if (event.type === "Response") {
                 answer += event.content;
             }
+
+            // The host ended a faulted run with an Error frame (SPEC.md §4.14.3): its reason is
+            // the run's failure, rather than "the other side closed".
+            if (event.type === "Error") {
+                failure = event.content || "The run failed.";
+            }
+        }
+
+        if (failure) {
+            report(member.id, { state: "failed", text: failure });
+
+            return failure;
         }
 
         const text = answer || "The run ended without an answer.";

@@ -10,7 +10,7 @@ import {
     RunDependencyException,
     RunValidationException
 } from "../../../models/runs/exceptions";
-import type { RunEvent, RunSignal } from "../../../models/runs/runEvent";
+import type { RunEvent, RunFailure, RunSignal } from "../../../models/runs/runEvent";
 
 export interface IRunService {
     streamRunAsync(member: FleetMember, prompt: string): AsyncGenerator<RunEvent>;
@@ -68,10 +68,14 @@ export class RunService implements IRunService {
         const type = fields.find(field => field.name === "event")?.value ?? "message";
         const content = fields.filter(field => field.name === "data").map(field => field.value).join("\n");
         const signalField = fields.find(field => field.name === "signal");
+        const failureField = fields.find(field => field.name === "failure");
 
-        return signalField
-            ? { type, content, signal: JSON.parse(signalField.value) as RunSignal }
-            : { type, content };
+        return {
+            type,
+            content,
+            ...(signalField ? { signal: JSON.parse(signalField.value) as RunSignal } : {}),
+            ...(failureField ? { failure: JSON.parse(failureField.value) as RunFailure } : {})
+        };
     }
 
     // A host that cannot be reached and one that answers with a failure are the same to the

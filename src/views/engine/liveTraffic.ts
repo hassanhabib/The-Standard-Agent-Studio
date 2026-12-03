@@ -8,7 +8,7 @@ import type { RunEvent } from "../../models/runs/runEvent";
 import type { StudioMap } from "../../models/studios/studioMap";
 import type { SignalKind, TrafficEvent } from "./traffic";
 
-const denials = new Set(["GateRefused", "JudgeRejected", "ContractRejected", "ToolDenied", "BudgetExceeded"]);
+const denials = new Set(["GateRefused", "JudgeRejected", "ContractRejected", "ToolDenied", "BudgetExceeded", "RunFailed"]);
 
 const natureOf: Record<string, Nature> = {
     Recalled: "Data",
@@ -55,6 +55,10 @@ export class LiveTraffic {
             return [{ kind: "Response", from: place, to: "operator", nature: "Identity", direction: "out", label: `${member.name}: ${event.content}` }];
         }
 
+        if (event.type === "Error") {
+            return [this.eventOf("RunFailed", place, place, `${member.name}: run failed: ${event.content}`)];
+        }
+
         const kind = event.signal?.kind ?? (event.type === "Thinking" ? "Thinking" : null);
 
         return kind
@@ -67,11 +71,17 @@ export class LiveTraffic {
         const first = (...keys: string[]) => keys.find(has);
         const at = (key: string | undefined) => (key ? `building:${key}` : "hq");
 
-        if (event.type === "Thinking") {
-            const model = map.sources.find(source => source.kind === "model" && source.ownerKey === "brain")
-                ?? map.sources.find(source => source.kind === "model");
+        const model = map.sources.find(source => source.kind === "model" && source.ownerKey === "brain")
+            ?? map.sources.find(source => source.kind === "model");
 
+        if (event.type === "Thinking") {
             return [this.eventOf("Thinking", "hq", model ? `source:${model.id}` : "hq", "Thinking with the model")];
+        }
+
+        // A run that faulted ends with the host's Error frame (SPEC.md §4.14.3): drawn as a
+        // refusal coming back from the model, carrying the reason the host gave.
+        if (event.type === "Error") {
+            return [this.eventOf("RunFailed", model ? `source:${model.id}` : "hq", "hq", `Run failed: ${event.content}`)];
         }
 
         if (event.type === "Response") {
